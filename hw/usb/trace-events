@@ -395,3 +395,18 @@ aspeed_udc_handle_data(int ep_nr, const char *dir, uint32_t iov, int ep_idx) "ep
 aspeed_udc_ep_data_in(unsigned ep, uint32_t rptr, uint32_t wptr, uint32_t iov) "ep %u, rptr %u, wptr %u, iov %u"
 aspeed_udc_ep_data_out(unsigned ep, uint32_t wptr, uint32_t avail, uint32_t iov) "ep %u, wptr %u, avail %u, iov %u"
 aspeed_udc_ep_ack(unsigned ep) "ep %u"
+
+# gadget-host.c
+gadget_host_state(int state) "enumeration step %d"
+gadget_host_pullup(bool on) "pull-up %d"
+gadget_host_found(bool adb, bool fastboot) "adb %d fastboot %d"
+gadget_host_chr(const char *fn, bool open) "%s open %d"
+gadget_host_in(const char *fn, size_t len) "%s in %zu"
+gadget_host_out(const char *fn, size_t len) "%s out %zu"
+
+# qcom_dwc3.c
+qcom_dwc3_event(uint32_t event) "0x%08x"
+qcom_dwc3_trb(unsigned ep, uint64_t addr, uint32_t done, uint32_t ctrl) "ep %u TRB 0x%" PRIx64 " %u bytes ctrl 0x%x"
+qcom_dwc3_setup(uint64_t setup) "0x%016" PRIx64
+qcom_dwc3_stall(unsigned ep) "ep %u"
+qcom_dwc3_ep_command(unsigned ep, uint32_t cmd, uint32_t par0, uint32_t par1) "ep %u cmd 0x%x par0 0x%x par1 0x%x"
