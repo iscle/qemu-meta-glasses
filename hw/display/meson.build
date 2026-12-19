@@ -147,3 +147,11 @@ endif
 system_ss.add(when: 'CONFIG_OMAP', if_true: files('omap_lcdc.c'))
 
 modules += { 'hw-display': hw_display_modules }
+
+arm_common_ss.add(when: 'CONFIG_QCOM_ADRENO', if_true: files(
+  'qcom_adreno.c',
+  'qcom_adreno_3d.c',
+  'qcom_adreno_cp.c',
+  'qcom_adreno_ir3.c',
+  'qcom_adreno_tex.c',
+))

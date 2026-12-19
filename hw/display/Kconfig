@@ -161,3 +161,7 @@ config MAC_PVG_PCI
 
 config QCOM_MDSS
     bool
+
+config QCOM_ADRENO
+    bool
+    select ARM_V7M

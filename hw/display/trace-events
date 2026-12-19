@@ -234,3 +234,29 @@ qcom_mdss_reg_dma(int engine, int ctl, int queue, uint32_t addr, uint32_t cmd) "
 qcom_mdss_layer(int lm, unsigned stage, uint32_t format, uint32_t addr, uint32_t size, uint32_t xy) "mixer %d stage %u: format 0x%08x at 0x%08x, size 0x%08x at 0x%08x"
 qcom_mdss_intf_start(int intf, int64_t period) "interface %d, a frame takes %" PRId64 " ns"
 qcom_mdss_dsi_command(int dsi, uint32_t type, uint32_t data) "DSI %d type 0x%02x data 0x%04x"
+
+# qcom_adreno.c
+qcom_adreno_read(int cpu, uint32_t reg, uint32_t value) "CPU %d 0x%05x -> 0x%08x"
+qcom_adreno_write(int cpu, uint32_t reg, uint32_t value) "CPU %d 0x%05x <- 0x%08x"
+qcom_adreno_gmu_reset(bool reset) "%d"
+qcom_adreno_power_off(void) ""
+qcom_adreno_gmu_init_result(uint32_t value) "0x%08x"
+qcom_adreno_gmu_interrupt(uint32_t bits) "0x%08x"
+qcom_adreno_timer(int n) "%d"
+qcom_adreno_watchdog(void) ""
+
+# qcom_adreno_cp.c
+qcom_adreno_cp_packet(unsigned level, unsigned op, unsigned count, uint32_t first) "level %u op 0x%02x, 0x%x dwords: 0x%08x"
+qcom_adreno_cp_regs(unsigned level, uint32_t reg, unsigned count) "level %u 0x%05x, 0x%x registers"
+qcom_adreno_cp_ib(unsigned level, uint64_t addr, uint32_t dwords) "level %u 0x%" PRIx64 ", 0x%x dwords"
+qcom_adreno_cp_write(uint64_t addr, uint32_t value) "0x%" PRIx64 " <- 0x%08x"
+qcom_adreno_cp_switch(uint64_t from, uint32_t rptr, uint64_t to) "0x%" PRIx64 " at 0x%x -> 0x%" PRIx64
+qcom_adreno_cp_gmu_message(uint32_t message, bool busy) "0x%08x, busy %d"
+
+# qcom_adreno_3d.c
+qcom_adreno_draw(unsigned prim, uint32_t count, uint32_t instances, uint32_t cntl, uint32_t offset) "type %u, %u vertices, %u instances, control 0x%08x, offset 0x%08x"
+qcom_adreno_resolve(unsigned type, unsigned format, int x0, int y0, int x1, int y1, uint64_t addr) "type %u format 0x%02x, (%d, %d) to (%d, %d), 0x%" PRIx64
+qcom_adreno_blit(bool fill, unsigned from, unsigned to, int x0, int y0, int x1, int y1, uint64_t addr) "fill %d, format 0x%02x to 0x%02x, (%d, %d) to (%d, %d), 0x%" PRIx64
+
+# qcom_adreno_ir3.c
+qcom_adreno_shader(uint64_t addr, unsigned instrs, unsigned ops) "0x%" PRIx64 ", %u instructions, %u operations"
