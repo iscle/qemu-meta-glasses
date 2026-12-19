@@ -61,3 +61,20 @@ virtio_snd_handle_event(void) "event queue callback called"
 virtio_snd_pcm_stream_flush(uint32_t stream) "flushing stream %"PRIu32
 virtio_snd_handle_tx_xfer(void) "tx queue callback called"
 virtio_snd_handle_rx_xfer(void) "rx queue callback called"
+
+# qcom_spf.c
+qcom_spf_receive(uint32_t src, uint32_t dst, uint32_t opcode, uint32_t token, size_t len) "port 0x%x -> 0x%x opcode 0x%x token 0x%x len %zu"
+qcom_spf_send(uint32_t dst, uint32_t src, uint32_t opcode, uint32_t token, size_t len) "port 0x%x <- 0x%x opcode 0x%x token 0x%x len %zu"
+qcom_spf_map(uint32_t handle, uint32_t base, uint32_t size, uint32_t flags) "handle 0x%x base 0x%x size 0x%x flags 0x%x"
+qcom_spf_module(uint32_t subgraph, uint32_t container, uint32_t id, uint32_t instance) "subgraph 0x%x container 0x%x module 0x%x instance 0x%x"
+qcom_spf_connect(uint32_t src, uint32_t src_port, uint32_t dst, uint32_t dst_port) "0x%x port %u -> 0x%x port %u"
+qcom_spf_subgraph(uint32_t id, uint32_t opcode) "subgraph 0x%x opcode 0x%x"
+qcom_spf_param(uint32_t opcode, uint32_t instance, uint32_t id, uint32_t size) "opcode 0x%x instance 0x%x parameter 0x%x size %u"
+qcom_spf_event(uint32_t instance, uint32_t id, uint32_t enable) "instance 0x%x event 0x%x enable %u"
+qcom_spf_resource(bool request, uint32_t id) "request %d resource 0x%x"
+qcom_spf_load(uint32_t id) "module 0x%x"
+qcom_spf_buffer(uint32_t instance, uint32_t type, uint32_t token, uint32_t size) "instance 0x%x type %u token 0x%x size %u"
+
+# qcom_spf_graph.c
+qcom_spf_write_ep(uint32_t instance, uint64_t tick, unsigned done, unsigned frames) "instance 0x%x tick %" PRIu64 " frames %u of %u"
+qcom_spf_read_ep(uint32_t instance, uint64_t tick, unsigned done, unsigned frames) "instance 0x%x tick %" PRIu64 " frames %u of %u"
