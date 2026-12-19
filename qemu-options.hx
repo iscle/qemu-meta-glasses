@@ -247,6 +247,7 @@ DEF("accel", HAS_ARG, QEMU_OPTION_accel,
     "                kvm-shadow-mem=size of KVM shadow MMU in bytes\n"
     "                one-insn-per-tb=on|off (one guest instruction per TCG translation block)\n"
     "                split-wx=on|off (enable TCG split w^x mapping)\n"
+    "                slowdown=n (TCG guest clock n times slower than real time)\n"
     "                tb-size=n (TCG translation block cache size)\n"
     "                dirty-ring-size=n (KVM dirty ring GFN count, default 0)\n"
     "                eager-split-size=n (KVM Eager Page Split chunk size, default 0, disabled. ARM only)\n"
@@ -287,6 +288,12 @@ SRST
         buffer. Some operating systems require this to be enabled, and in
         such a case this will default on. On other operating systems, this
         will default off, but one may enable this for testing or debugging.
+
+    ``slowdown=n``
+        Runs the guest's clock n times slower than real time (default: 1).
+        TCG is slower than most real CPUs. This keeps guest software with
+        timeouts from giving up on work which takes longer than expected. It
+        cannot be used together with ``-icount``.
 
     ``tb-size=n``
         Controls the size (in MiB) of the TCG translation block cache.

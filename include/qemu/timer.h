@@ -95,6 +95,12 @@ struct QEMUTimer {
 extern QEMUTimerListGroup main_loop_tlg;
 
 /*
+ * How many times slower than real time QEMU_CLOCK_VIRTUAL runs, if it is not
+ * driven by icount. Set it before the machine starts.
+ */
+extern uint32_t qemu_clock_virtual_slowdown;
+
+/*
  * qemu_clock_get_ns;
  * @type: the clock type
  *

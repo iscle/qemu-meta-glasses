@@ -24,6 +24,7 @@
 
 #include "qemu/osdep.h"
 #include "qemu/main-loop.h"
+#include "qemu/host-utils.h"
 #include "qemu/timer.h"
 #include "qemu/lockable.h"
 #include "system/cpu-timers.h"
@@ -634,14 +635,22 @@ bool timerlistgroup_run_timers(QEMUTimerListGroup *tlg)
     return progress;
 }
 
+uint32_t qemu_clock_virtual_slowdown = 1;
+
 int64_t timerlistgroup_deadline_ns(QEMUTimerListGroup *tlg)
 {
     int64_t deadline = -1;
     QEMUClockType type;
     for (type = 0; type < QEMU_CLOCK_MAX; type++) {
         if (qemu_clock_use_for_deadline(type)) {
-            deadline = qemu_soonest_timeout(deadline,
-                                            timerlist_deadline_ns(tlg->tl[type]));
+            int64_t ns = timerlist_deadline_ns(tlg->tl[type]);
+
+            /* The caller waits in real time */
+            if (type == QEMU_CLOCK_VIRTUAL && ns > 0 &&
+                smul64_overflow(ns, qemu_clock_virtual_slowdown, &ns)) {
+                ns = INT64_MAX;
+            }
+            deadline = qemu_soonest_timeout(deadline, ns);
         }
     }
     return deadline;

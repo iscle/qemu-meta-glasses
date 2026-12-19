@@ -35,6 +35,7 @@
 #include "qemu/atomic.h"
 #include "qapi/qapi-types-common.h"
 #include "qapi/qapi-builtin-visit.h"
+#include "qemu/timer.h"
 #include "qemu/units.h"
 #include "qemu/target-info.h"
 #ifndef CONFIG_USER_ONLY
@@ -55,6 +56,7 @@ struct TCGState {
     bool one_insn_per_tb;
     int splitwx_enabled;
     unsigned long tb_size;
+    uint32_t slowdown;
 };
 typedef struct TCGState TCGState;
 
@@ -74,6 +76,8 @@ bool qemu_tcg_mttcg_enabled(void)
 static void tcg_accel_instance_init(Object *obj)
 {
     TCGState *s = TCG_STATE(obj);
+
+    s->slowdown = 1;
 
     /* If debugging enabled, default "auto on", otherwise off. */
 #if defined(CONFIG_DEBUG_TCG) && !defined(CONFIG_USER_ONLY)
@@ -144,6 +148,12 @@ static int tcg_init_machine(AccelState *as, MachineState *ms)
     default:
         g_assert_not_reached();
     }
+
+    if (s->slowdown > 1 && icount_enabled()) {
+        error_report("slowdown and icount are incompatible");
+        return -EINVAL;
+    }
+    qemu_clock_virtual_slowdown = s->slowdown;
 
     qemu_add_vm_change_state_handler(tcg_vm_change_state, NULL);
 #endif
@@ -231,6 +241,32 @@ static void tcg_set_tb_size(Object *obj, Visitor *v,
     s->tb_size = value;
 }
 
+#ifndef CONFIG_USER_ONLY
+static void tcg_get_slowdown(Object *obj, Visitor *v, const char *name,
+                             void *opaque, Error **errp)
+{
+    TCGState *s = TCG_STATE(obj);
+
+    visit_type_uint32(v, name, &s->slowdown, errp);
+}
+
+static void tcg_set_slowdown(Object *obj, Visitor *v, const char *name,
+                             void *opaque, Error **errp)
+{
+    TCGState *s = TCG_STATE(obj);
+    uint32_t value;
+
+    if (!visit_type_uint32(v, name, &value, errp)) {
+        return;
+    }
+    if (!value) {
+        error_setg(errp, "slowdown must be at least 1");
+        return;
+    }
+    s->slowdown = value;
+}
+#endif
+
 static bool tcg_get_splitwx(Object *obj, Error **errp)
 {
     TCGState *s = TCG_STATE(obj);
@@ -276,6 +312,14 @@ static void tcg_accel_class_init(ObjectClass *oc, const void *data)
                               NULL, NULL);
     object_class_property_set_description(oc, "tb-size",
         "TCG translation block cache size");
+
+#ifndef CONFIG_USER_ONLY
+    object_class_property_add(oc, "slowdown", "uint32", &uint32_type_info,
+                              tcg_get_slowdown, tcg_set_slowdown,
+                              NULL, NULL);
+    object_class_property_set_description(oc, "slowdown",
+        "How many times slower than real time the guest's clock runs");
+#endif
 
     object_class_property_add_bool(oc, "split-wx",
         tcg_get_splitwx, tcg_set_splitwx);
