@@ -493,6 +493,12 @@ qcom_apss_core_write(unsigned core, uint64_t offset, uint64_t value) "core %u 0x
 qcom_apss_power_down_core(unsigned core, uint32_t ctl) "core %u control 0x%x"
 qcom_apss_start_core(unsigned core, uint64_t entry) "core %u entry 0x%" PRIx64
 
+# qcom_spmi_arb.c
+qcom_spmi_interrupt(unsigned bus, unsigned sid, uint8_t periph, uint8_t mask, unsigned apid) "bus %u sid %u peripheral 0x%02x interrupts 0x%02x: channel %u"
+qcom_spmi_no_slave(unsigned bus, unsigned sid, unsigned addr, unsigned op) "bus %u sid %u addr 0x%04x op %u"
+qcom_spmi_read(unsigned bus, unsigned sid, unsigned addr, unsigned val) "bus %u sid %u addr 0x%04x -> 0x%02x"
+qcom_spmi_write(unsigned bus, unsigned sid, unsigned addr, unsigned val) "bus %u sid %u addr 0x%04x <- 0x%02x"
+
 # qcom_ddrss.c
 qcom_ddrss_command(unsigned op, unsigned ranks, unsigned mr, unsigned data) "op 0x%03x ranks %u mr %u data 0x%02x"
 qcom_ddrss_eyes(uint32_t clock_ps, uint16_t read, uint16_t write) "clock %u ps, errors on read 0x%04x, write 0x%04x"
