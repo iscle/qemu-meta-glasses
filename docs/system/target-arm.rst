@@ -87,6 +87,7 @@ Board-specific documentation
    arm/cubieboard
    arm/emcraft-sf2
    arm/exynos
+   arm/meta_glasses
    arm/kzm
    arm/nrf
    arm/nuvoton

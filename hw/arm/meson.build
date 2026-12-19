@@ -91,6 +91,7 @@ arm_common_ss.add(when: 'CONFIG_QCOM_SAR2130P', if_true: files(
   'qcom_sar2130p_pbl.c',
 ))
 arm_common_ss.add(when: 'CONFIG_QCOM_SMMU500', if_true: files('qcom_smmu500.c'))
+arm_common_ss.add(when: 'CONFIG_META_GLASSES', if_true: files('meta_glasses.c'))
 arm_common_ss.add(when: 'CONFIG_ARM_SMMUV3', if_true: files('smmuv3.c'))
 arm_common_ss.add(when: 'CONFIG_ARM_SMMUV3_ACCEL', if_true: files('smmuv3-accel.c'))
 stub_ss.add(files('smmuv3-accel-stubs.c'))

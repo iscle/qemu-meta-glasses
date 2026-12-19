@@ -694,6 +694,18 @@ config QCOM_SAR2130P
     select QCOM_SNAPDRAGON
     select QCOM_TLMM
 
+config META_GLASSES
+    bool
+    default y
+    depends on AARCH64
+    depends on TCG
+    select AW2026
+    select META_GLASSES_MCU
+    select I2C_REGFILE
+    select QCOM_SAR2130P
+    select SPLIT_IRQ
+    select WCN7850
+
 config TEGRA241_CMDQV
     bool
     depends on ARM_SMMUV3_ACCEL
