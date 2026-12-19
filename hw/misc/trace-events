@@ -497,6 +497,9 @@ qcom_apss_start_core(unsigned core, uint64_t entry) "core %u entry 0x%" PRIx64
 qcom_hwkm_command(uint32_t op, uint32_t slot, uint32_t slot2, uint32_t status) "operation %u slot %u, %u status %u"
 qcom_hwkm_transport_key(uint32_t slot) "slot %u"
 
+# qcom_ipcc.c
+qcom_ipcc_send(unsigned from, unsigned to, unsigned signal) "client %u signals client %u: %u"
+
 # qcom_spmi_arb.c
 qcom_spmi_interrupt(unsigned bus, unsigned sid, uint8_t periph, uint8_t mask, unsigned apid) "bus %u sid %u peripheral 0x%02x interrupts 0x%02x: channel %u"
 qcom_spmi_no_slave(unsigned bus, unsigned sid, unsigned addr, unsigned op) "bus %u sid %u addr 0x%04x op %u"
