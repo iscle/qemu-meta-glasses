@@ -383,6 +383,8 @@ static enum SDCardModes sd_mode(SDState *sd)
     case sd_receivingdata_state:
     case sd_programming_state:
     case sd_disconnect_state:
+    case sd_bus_test_state:
+    case sd_sleep_state:
         return sd_data_transfer_mode;
     default:
         g_assert_not_reached();
@@ -2758,7 +2760,7 @@ static size_t sd_do_command(SDState *sd, SDRequest *req,
         req->cmd &= 0x3f;
     }
 
-    if (sd->state == sd_sleep_state && req->cmd) {
+    if (sd->state == sd_sleep_state && req->cmd != 0 && req->cmd != 5) {
         qemu_log_mask(LOG_GUEST_ERROR, "SD: Card is sleeping\n");
         rtype = sd_r0;
         goto send_response;
