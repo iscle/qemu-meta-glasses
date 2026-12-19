@@ -185,8 +185,11 @@ system_ss.add(when: 'CONFIG_QCOM_SNAPDRAGON', if_true: files(
   'qcom_clkctl.c',
   'qcom_prng.c',
   'qcom_regbank.c',
+  'qcom_pimem.c',
   'qcom_tsens.c',
   'qcom_tcsr_mutex.c',
+  'qcom_vmidmt.c',
+  'qcom_xpu.c',
 ))
 system_ss.add(when: 'CONFIG_QCOM_QMI', if_true: files('qcom_qmi.c'))
 system_ss.add(when: 'CONFIG_QCOM_QDSP6SS_CLK', if_true: files('qcom-qdsp6ss-clk.c'))
