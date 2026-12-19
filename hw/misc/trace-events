@@ -489,3 +489,8 @@ qcom_ddrss_write(const char *block, uint64_t offset, uint32_t value) "%s 0x%05" 
 # qcom_shrm.c
 qcom_shrm_irq(unsigned irq, uint32_t pc) "irq %u at pc 0x%08x"
 qcom_shrm_run(bool run) "%d"
+
+# qcom_cpucp.c
+qcom_cpucp_run(bool run) "%d"
+qcom_cpucp_irq(unsigned irq, uint32_t pc) "irq %u at pc 0x%08x"
+qcom_cpucp_doorbell(uint32_t value) "0x%08x"
