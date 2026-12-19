@@ -125,6 +125,8 @@ typedef struct SDProto {
 #define RPMB_DATA_LEN       256     /* one RPMB block is half a sector */
 #define RPMB_NONCE_LEN      16
 #define RPMB_HASH_LEN       284
+/* Frames of an authenticated write, with enhanced reliable writes */
+#define RPMB_WRITE_FRAMES   32
 
 typedef struct QEMU_PACKED {
     uint8_t stuff_bytes[RPMB_STUFF_LEN];
@@ -218,6 +220,9 @@ struct SDState {
         uint8_t key[RPMB_KEY_MAC_LEN];
         uint8_t key_set;
         RPMBDataFrame result;
+        /* The hashed parts of the frames of a write which has not ended */
+        uint32_t write_frames;
+        uint8_t write_hash[RPMB_WRITE_FRAMES * RPMB_HASH_LEN];
     } rpmb;
     struct {
         SDCmdqTask task[CMDQ_DEPTH];
@@ -999,6 +1004,7 @@ static void sd_reset(DeviceState *dev)
     sd->dat_lines = 0xf;
     sd->cmd_line = true;
     sd->multi_blk_cnt = 0;
+    sd->rpmb.write_frames = 0;
     memset(&sd->cmdq, 0, sizeof(sd->cmdq));
     sd_blk_drop_readahead(sd);
 }
@@ -1083,6 +1089,26 @@ static const VMStateDescription emmc_rpmb_vmstate = {
         VMSTATE_UINT32(rpmb.write_counter, SDState),
         VMSTATE_UINT8_ARRAY(rpmb.key, SDState, 32),
         VMSTATE_UINT8(rpmb.key_set, SDState),
+        VMSTATE_END_OF_LIST()
+    },
+};
+
+static bool vmstate_needed_for_rpmb_write(void *opaque)
+{
+    SDState *sd = opaque;
+
+    return sd->rpmb.write_frames > 0;
+}
+
+static const VMStateDescription emmc_rpmb_write_vmstate = {
+    .name = "sd-card/rpmb-write",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .needed = vmstate_needed_for_rpmb_write,
+    .fields = (const VMStateField[]) {
+        VMSTATE_UINT32(rpmb.write_frames, SDState),
+        VMSTATE_UINT8_ARRAY(rpmb.write_hash, SDState,
+                            RPMB_WRITE_FRAMES * RPMB_HASH_LEN),
         VMSTATE_END_OF_LIST()
     },
 };
@@ -1203,6 +1229,7 @@ static const VMStateDescription sd_vmstate = {
         &sd_ocr_vmstate,
         &emmc_extcsd_vmstate,
         &emmc_rpmb_vmstate,
+        &emmc_rpmb_write_vmstate,
         &emmc_cmdq_vmstate,
         NULL
     },
@@ -1279,10 +1306,7 @@ static bool rpmb_calc_hmac(SDState *sd, const RPMBDataFrame *frame,
         return false;
     }
 
-    /*
-     * This implies a read request because we only support single-block write
-     * requests so far.
-     */
+    /* This is a read request: writes are hashed by rpmb_write_hmac() */
     if (num_blocks > 1) {
         /*
          * Unfortunately, the underlying crypto libraries do not allow us to
@@ -1371,15 +1395,54 @@ static void emmc_rpmb_blk_read(SDState *sd, uint64_t addr, uint32_t len)
                                  lduw_be_p(&sd->rpmb.result.result));
 }
 
+/*
+ * Keep the part of a frame of an authenticated write which its MAC covers.
+ * Returns whether this is the last frame of the write.
+ */
+static bool emmc_rpmb_write_frame(SDState *sd, const RPMBDataFrame *frame)
+{
+    if (sd->rpmb.write_frames < RPMB_WRITE_FRAMES) {
+        memcpy(sd->rpmb.write_hash + sd->rpmb.write_frames * RPMB_HASH_LEN,
+               frame->data, RPMB_HASH_LEN);
+    }
+    sd->rpmb.write_frames++;
+    return sd->multi_blk_cnt <= 1;
+}
+
+static bool rpmb_write_hmac(SDState *sd, unsigned int frames, uint8_t *mac)
+{
+    g_autoptr(QCryptoHmac) hmac = NULL;
+    size_t mac_len = RPMB_KEY_MAC_LEN;
+    Error *err = NULL;
+
+    hmac = qcrypto_hmac_new(QCRYPTO_HASH_ALGO_SHA256, sd->rpmb.key,
+                            RPMB_KEY_MAC_LEN, &err);
+    if (!hmac ||
+        qcrypto_hmac_bytes(hmac, (const char *)sd->rpmb.write_hash,
+                           frames * RPMB_HASH_LEN, &mac, &mac_len, &err) < 0) {
+        error_report_err(err);
+        return false;
+    }
+    assert(mac_len == RPMB_KEY_MAC_LEN);
+    return true;
+}
+
 static void emmc_rpmb_blk_write(SDState *sd, uint64_t addr, uint32_t len)
 {
     RPMBDataFrame *frame = (RPMBDataFrame *)sd->data;
     uint16_t req = lduw_be_p(&frame->req_resp);
     uint8_t mac[RPMB_KEY_MAC_LEN];
 
+    if (req != RPMB_REQ_AUTH_DATA_WRITE) {
+        sd->rpmb.write_frames = 0;
+    }
     if (req == RPMB_REQ_READ_RESULT) {
         /* just return the current result register */
         goto exit;
+    }
+    if (req == RPMB_REQ_AUTH_DATA_WRITE && !emmc_rpmb_write_frame(sd, frame)) {
+        /* More frames of this write follow */
+        return;
     }
     memset(&sd->rpmb.result, 0, sizeof(sd->rpmb.result));
     memcpy(sd->rpmb.result.nonce, frame->nonce, sizeof(sd->rpmb.result.nonce));
@@ -1403,9 +1466,13 @@ static void emmc_rpmb_blk_write(SDState *sd, uint64_t addr, uint32_t len)
     case RPMB_REQ_READ_WRITE_COUNTER:
         stl_be_p(&sd->rpmb.result.write_counter, sd->rpmb.write_counter);
         break;
-    case RPMB_REQ_AUTH_DATA_WRITE:
-        /* We only support single-block writes so far */
-        if (sd->multi_blk_cnt != 1) {
+    case RPMB_REQ_AUTH_DATA_WRITE: {
+        uint32_t frames = sd->rpmb.write_frames;
+
+        sd->rpmb.write_frames = 0;
+        /* One frame, two, or as many as enhanced reliable writes allow */
+        if ((frames != 1 && frames != 2 && frames != RPMB_WRITE_FRAMES) ||
+            lduw_be_p(&frame->block_count) != frames) {
             stw_be_p(&sd->rpmb.result.result, RPMB_RESULT_GENERAL_FAILURE);
             break;
         }
@@ -1413,7 +1480,7 @@ static void emmc_rpmb_blk_write(SDState *sd, uint64_t addr, uint32_t len)
             stw_be_p(&sd->rpmb.result.result, RPMB_RESULT_WRITE_FAILURE);
             break;
         }
-        if (!rpmb_calc_hmac(sd, frame, 1, mac) ||
+        if (!rpmb_write_hmac(sd, frames, mac) ||
             memcmp(frame->key_mac, mac, RPMB_KEY_MAC_LEN) != 0) {
             stw_be_p(&sd->rpmb.result.result, RPMB_RESULT_AUTH_FAILURE);
             break;
@@ -1422,16 +1489,27 @@ static void emmc_rpmb_blk_write(SDState *sd, uint64_t addr, uint32_t len)
             stw_be_p(&sd->rpmb.result.result, RPMB_RESULT_COUNTER_FAILURE);
             break;
         }
+        if ((lduw_be_p(&frame->address) + frames) * RPMB_DATA_LEN >
+            sd->rpmb_part_size) {
+            stw_be_p(&sd->rpmb.result.result, RPMB_RESULT_ADDRESS_FAILURE);
+            break;
+        }
         sd->rpmb.result.address = frame->address;
         addr = lduw_be_p(&frame->address) * RPMB_DATA_LEN + sd_part_offset(sd);
-        if (blk_pwrite(sd->blk, addr, RPMB_DATA_LEN, frame->data, 0) < 0) {
-            error_report("sd_blk_write: write error on host side");
-            stw_be_p(&sd->rpmb.result.result, RPMB_RESULT_WRITE_FAILURE);
-        } else {
+        for (uint32_t i = 0; i < frames; i++) {
+            if (blk_pwrite(sd->blk, addr + i * RPMB_DATA_LEN, RPMB_DATA_LEN,
+                           sd->rpmb.write_hash + i * RPMB_HASH_LEN, 0) < 0) {
+                error_report("sd_blk_write: write error on host side");
+                stw_be_p(&sd->rpmb.result.result, RPMB_RESULT_WRITE_FAILURE);
+                break;
+            }
+        }
+        if (lduw_be_p(&sd->rpmb.result.result) == RPMB_RESULT_OK) {
             sd->rpmb.write_counter++;
         }
         stl_be_p(&sd->rpmb.result.write_counter, sd->rpmb.write_counter);
         break;
+    }
     case RPMB_REQ_AUTH_DATA_READ:
         sd->rpmb.result.address = frame->address;
         break;
