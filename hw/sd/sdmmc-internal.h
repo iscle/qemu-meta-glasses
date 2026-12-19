@@ -99,6 +99,11 @@ DECLARE_OBJ_CHECKERS(SDState, SDCardClass, SDMMC_COMMON, TYPE_SDMMC_COMMON)
 #define EXT_CSD_POWER_OFF_LONG_TIME     247
 #define EXT_CSD_GENERIC_CMD6_TIME       248
 #define EXT_CSD_CACHE_SIZE              249     /* 4 bytes */
+#define EXT_CSD_PRE_EOL_INFO            267     /* RO */
+#define EXT_CSD_LIFE_TIME_EST_A         268     /* RO */
+#define EXT_CSD_LIFE_TIME_EST_B         269     /* RO */
+#define EXT_CSD_CMDQ_DEPTH              307     /* RO */
+#define EXT_CSD_CMDQ_SUPPORT            308     /* RO */
 #define EXT_CSD_EXT_SUPPORT             494
 #define EXT_CSD_LARGE_UNIT_SIZE_M1      495
 #define EXT_CSD_CONTEXT_CAPABILITIES    496

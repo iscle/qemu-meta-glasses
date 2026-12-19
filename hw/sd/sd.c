@@ -141,6 +141,13 @@ typedef struct QEMU_PACKED {
 QEMU_BUILD_BUG_MSG(sizeof(RPMBDataFrame) != 512,
                    "invalid RPMBDataFrame size");
 
+#define CMDQ_DEPTH          32
+
+typedef struct SDCmdqTask {
+    uint32_t params;    /* argument of CMD44 */
+    uint32_t addr;      /* argument of CMD45 */
+} SDCmdqTask;
+
 struct SDState {
     DeviceState parent_obj;
 
@@ -165,6 +172,7 @@ struct SDState {
     uint8_t spec_version;
     uint64_t boot_part_size;
     uint64_t rpmb_part_size;
+    bool cmdq_support;
     BlockBackend *blk;
     uint8_t boot_config;
 
@@ -211,6 +219,13 @@ struct SDState {
         uint8_t key_set;
         RPMBDataFrame result;
     } rpmb;
+    struct {
+        SDCmdqTask task[CMDQ_DEPTH];
+        uint32_t queued;    /* tasks with both parameters and address */
+        uint8_t next;       /* task which waits for its address */
+        bool params_valid;
+        bool send_queue_status;
+    } cmdq;
     QEMUTimer *ocr_power_timer;
     uint8_t dat_lines;
     bool cmd_line;
@@ -549,6 +564,16 @@ static void emmc_set_ext_csd(SDState *sd, uint64_t size)
     sd->ext_csd[EXT_CSD_REV] = 5;
     sd->ext_csd[EXT_CSD_RPMB_MULT] = sd->rpmb_part_size / (128 * KiB);
     sd->ext_csd[EXT_CSD_PARTITION_SUPPORT] = 0b111;
+    if (sd->cmdq_support) {
+        sd->ext_csd[EXT_CSD_REV] = 8; /* v5.1 */
+        sd->ext_csd[EXT_CSD_CMDQ_SUPPORT] = 1;
+        sd->ext_csd[EXT_CSD_CMDQ_DEPTH] = CMDQ_DEPTH - 1;
+        sd->ext_csd[EXT_CSD_GENERIC_CMD6_TIME] = 10; /* 100ms */
+        sd->ext_csd[EXT_CSD_PART_SWITCH_TIME] = 10; /* 100ms */
+        sd->ext_csd[EXT_CSD_PRE_EOL_INFO] = 1; /* Normal */
+        sd->ext_csd[EXT_CSD_LIFE_TIME_EST_A] = 1; /* Up to 10% used */
+        sd->ext_csd[EXT_CSD_LIFE_TIME_EST_B] = 1;
+    }
 
     /* Mode segment (RW) */
     sd->ext_csd[EXT_CSD_PART_CONFIG] = sd->boot_config;
@@ -971,6 +996,7 @@ static void sd_reset(DeviceState *dev)
     sd->dat_lines = 0xf;
     sd->cmd_line = true;
     sd->multi_blk_cnt = 0;
+    memset(&sd->cmdq, 0, sizeof(sd->cmdq));
     sd_blk_drop_readahead(sd);
 }
 
@@ -1058,6 +1084,39 @@ static const VMStateDescription emmc_rpmb_vmstate = {
     },
 };
 
+static bool vmstate_needed_for_cmdq(void *opaque)
+{
+    SDState *sd = opaque;
+
+    return sd->cmdq_support;
+}
+
+static const VMStateDescription emmc_cmdq_task_vmstate = {
+    .name = "sd-card/cmdq-task",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .fields = (const VMStateField[]) {
+        VMSTATE_UINT32(params, SDCmdqTask),
+        VMSTATE_UINT32(addr, SDCmdqTask),
+        VMSTATE_END_OF_LIST()
+    },
+};
+
+static const VMStateDescription emmc_cmdq_vmstate = {
+    .name = "sd-card/cmdq-state",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .needed = vmstate_needed_for_cmdq,
+    .fields = (const VMStateField[]) {
+        VMSTATE_STRUCT_ARRAY(cmdq.task, SDState, CMDQ_DEPTH, 1,
+                             emmc_cmdq_task_vmstate, SDCmdqTask),
+        VMSTATE_UINT32(cmdq.queued, SDState),
+        VMSTATE_UINT8(cmdq.next, SDState),
+        VMSTATE_BOOL(cmdq.params_valid, SDState),
+        VMSTATE_END_OF_LIST()
+    },
+};
+
 static bool vmstate_needed_for_emmc(void *opaque)
 {
     SDState *sd = opaque;
@@ -1141,6 +1200,7 @@ static const VMStateDescription sd_vmstate = {
         &sd_ocr_vmstate,
         &emmc_extcsd_vmstate,
         &emmc_rpmb_vmstate,
+        &emmc_cmdq_vmstate,
         NULL
     },
 };
@@ -1182,7 +1242,8 @@ static void sd_blk_read(SDState *sd, uint64_t addr, uint32_t len)
 {
     trace_sdcard_read_block(addr, len);
     addr += sd_part_offset(sd);
-    if (sd->blk && sd->current_cmd == 18 && sd_blk_readahead(sd, addr, len)) {
+    if (sd->blk && (sd->current_cmd == 18 || sd->current_cmd == 46) &&
+        sd_blk_readahead(sd, addr, len)) {
         return;
     }
     if (!sd->blk || blk_pread(sd->blk, addr, len, sd->data, 0) < 0) {
@@ -1508,6 +1569,15 @@ static void emmc_function_switch(SDState *sd, uint32_t arg)
             sd->card_status |= R_CSR_SWITCH_ERROR_MASK;
             return;
         }
+    }
+
+    if (index == EXT_CSD_CMDQ_MODE_EN) {
+        if (!sd->cmdq_support || sd->cmdq.queued) {
+            sd->card_status |= R_CSR_SWITCH_ERROR_MASK;
+            return;
+        }
+        b &= 1;
+        memset(&sd->cmdq, 0, sizeof(sd->cmdq));
     }
 
     trace_sdcard_ext_csd_update(index, sd->ext_csd[index], b);
@@ -1973,6 +2043,11 @@ static sd_rsp_type_t sd_cmd_STOP_TRANSMISSION(SDState *sd, SDRequest req)
     }
 }
 
+static bool emmc_cmdq_enabled(SDState *sd)
+{
+    return sd_is_emmc(sd) && (sd->ext_csd[EXT_CSD_CMDQ_MODE_EN] & 1);
+}
+
 /* CMD13 */
 static sd_rsp_type_t sd_cmd_SEND_STATUS(SDState *sd, SDRequest req)
 {
@@ -1996,7 +2071,13 @@ static sd_rsp_type_t sd_cmd_SEND_STATUS(SDState *sd, SDRequest req)
         return spi_r2;
     }
 
-    return sd_req_rca_same(sd, req) ? sd_r1 : sd_r0;
+    if (sd_req_rca_same(sd, req)) {
+        /* With the SQS bit, the response is the queue status register */
+        sd->cmdq.send_queue_status = emmc_cmdq_enabled(sd) &&
+                                     extract32(req.arg, 15, 1);
+        return sd_r1;
+    }
+    return sd_r0;
 }
 
 /* CMD15 */
@@ -2402,6 +2483,88 @@ static sd_rsp_type_t sd_acmd_SEND_SCR(SDState *sd, SDRequest req)
     return sd_cmd_to_sendingdata(sd, req, 0, sd->scr, sizeof(sd->scr));
 }
 
+/* CMD44 */
+static sd_rsp_type_t emmc_cmd_QUEUED_TASK_PARAMS(SDState *sd, SDRequest req)
+{
+    uint8_t id = extract32(req.arg, 16, 5);
+
+    /* Tasks can be queued while there is a data transfer */
+    if (!emmc_cmdq_enabled(sd) || (sd->cmdq.queued & BIT(id))) {
+        return sd_cmd_illegal(sd, req);
+    }
+    sd->cmdq.next = id;
+    sd->cmdq.task[id].params = req.arg;
+    sd->cmdq.params_valid = true;
+    return sd_r1;
+}
+
+/* CMD45 */
+static sd_rsp_type_t emmc_cmd_QUEUED_TASK_ADDRESS(SDState *sd, SDRequest req)
+{
+    SDCmdqTask *task = &sd->cmdq.task[sd->cmdq.next];
+
+    if (!emmc_cmdq_enabled(sd) || !sd->cmdq.params_valid) {
+        return sd_cmd_illegal(sd, req);
+    }
+    sd->cmdq.params_valid = false;
+    if (!address_in_range(sd, "QUEUED_TASK_ADDRESS",
+                          sd_req_get_address(sd, req),
+                          extract32(task->params, 0, 16) * sd_blk_len(sd))) {
+        return sd_r1;
+    }
+    task->addr = req.arg;
+    /* All queued tasks are ready for execution */
+    sd->cmdq.queued |= BIT(sd->cmdq.next);
+    return sd_r1;
+}
+
+/* CMD46 and CMD47 */
+static sd_rsp_type_t emmc_cmd_EXECUTE_TASK(SDState *sd, SDRequest req)
+{
+    uint8_t id = extract32(req.arg, 16, 5);
+    SDCmdqTask *task = &sd->cmdq.task[id];
+    bool read = req.cmd == 46;
+    SDRequest addr = { .cmd = req.cmd, .arg = task->addr };
+
+    if (!emmc_cmdq_enabled(sd) || !(sd->cmdq.queued & BIT(id)) ||
+        extract32(task->params, 30, 1) != read) {
+        return sd_cmd_illegal(sd, req);
+    }
+    if (sd->state != sd_transfer_state) {
+        return sd_invalid_state_for_cmd(sd, req);
+    }
+
+    sd->cmdq.queued &= ~BIT(id);
+    sd->multi_blk_cnt = extract32(task->params, 0, 16);
+    sd->data_start = sd_req_get_address(sd, addr);
+    sd->data_offset = 0;
+    if (sd->multi_blk_cnt) {
+        sd->state = read ? sd_sendingdata_state : sd_receivingdata_state;
+        sd->blk_written = 0;
+    }
+    return sd_r1;
+}
+
+/* CMD48 */
+static sd_rsp_type_t emmc_cmd_CMDQ_TASK_MGMT(SDState *sd, SDRequest req)
+{
+    if (!emmc_cmdq_enabled(sd)) {
+        return sd_cmd_illegal(sd, req);
+    }
+    switch (extract32(req.arg, 0, 4)) {
+    case 1: /* Discard the queue */
+        sd->cmdq.queued = 0;
+        break;
+    case 2: /* Discard one task */
+        sd->cmdq.queued &= ~BIT(extract32(req.arg, 16, 5));
+        break;
+    default:
+        return sd_cmd_illegal(sd, req);
+    }
+    sd->cmdq.params_valid = false;
+    return sd_r1b;
+}
+
 static sd_rsp_type_t sd_normal_command(SDState *sd, SDRequest req)
 {
     uint64_t addr;
@@ -2425,6 +2588,12 @@ static sd_rsp_type_t sd_normal_command(SDState *sd, SDRequest req)
      * if not, its effects are cancelled */
     if (sd->multi_blk_cnt != 0 && !(req.cmd == 18 || req.cmd == 25)) {
         sd->multi_blk_cnt = 0;
+    }
+
+    if (emmc_cmdq_enabled(sd) &&
+        (req.cmd == 17 || req.cmd == 18 || req.cmd == 24 || req.cmd == 25)) {
+        /* Data can be only accessed through the queue */
+        return sd_cmd_illegal(sd, req);
     }
 
     if (sd->proto->cmd[req.cmd].class == 6 && FIELD_EX32(sd->ocr, OCR,
@@ -2631,6 +2800,11 @@ send_response:
     switch (rtype) {
     case sd_r1:
     case sd_r1b:
+        if (sd->cmdq.send_queue_status) {
+            sd->cmdq.send_queue_status = false;
+            stl_be_p(response, sd->cmdq.queued);
+            break;
+        }
         sd_response_r1_make(sd, response);
         break;
 
@@ -2776,6 +2950,7 @@ static size_t sd_write_data(SDState *sd, const void *buf, size_t length)
         break;
 
     case 25:  /* CMD25:  WRITE_MULTIPLE_BLOCK */
+    case 47:  /* CMD47:  EXECUTE_WRITE_TASK */
         /* Only up to the end of a block. We will be called again. */
         length = MIN(length, blk_len - sd->data_offset);
 
@@ -2931,6 +3106,7 @@ static size_t sd_read_data(SDState *sd, void *buf, size_t length)
         break;
 
     case 18:  /* CMD18:  READ_MULTIPLE_BLOCK */
+    case 46:  /* CMD46:  EXECUTE_READ_TASK */
         /* Only up to the end of a block. We will be called again. */
         length = MIN(length, blk_len - sd->data_offset);
 
@@ -3130,6 +3306,12 @@ static const SDProto sd_proto_emmc = {
         [39] = {9,  sd_ac,   "FAST_IO", sd_cmd_unimplemented},
         [40] = {9,  sd_bcr,  "GO_IRQ_STATE", sd_cmd_unimplemented},
         [42] = {7,  sd_adtc, "LOCK_UNLOCK", sd_cmd_LOCK_UNLOCK},
+        [44] = {11, sd_ac,   "QUEUED_TASK_PARAMS", emmc_cmd_QUEUED_TASK_PARAMS},
+        [45] = {11, sd_ac,   "QUEUED_TASK_ADDRESS",
+                emmc_cmd_QUEUED_TASK_ADDRESS},
+        [46] = {11, sd_adtc, "EXECUTE_READ_TASK", emmc_cmd_EXECUTE_TASK},
+        [47] = {11, sd_adtc, "EXECUTE_WRITE_TASK", emmc_cmd_EXECUTE_TASK},
+        [48] = {11, sd_ac,   "CMDQ_TASK_MGMT", emmc_cmd_CMDQ_TASK_MGMT},
         [49] = {0,  sd_adtc, "SET_TIME", sd_cmd_unimplemented},
         [55] = {8,  sd_ac,   "APP_CMD", sd_cmd_APP_CMD},
         [56] = {8,  sd_adtc, "GEN_CMD", sd_cmd_GEN_CMD},
@@ -3297,6 +3479,8 @@ static const Property emmc_properties[] = {
     DEFINE_PROP_UINT8("boot-config", SDState, boot_config, 0x0),
     DEFINE_PROP_UINT64("rpmb-partition-size", SDState, rpmb_part_size, 0),
     DEFINE_PROP_STRING("auth-key", SDState, preset_auth_key),
+    /* Command queueing, which makes this a v5.1 device */
+    DEFINE_PROP_BOOL("cmdq", SDState, cmdq_support, false),
 };
 
 static void sdmmc_common_class_init(ObjectClass *klass, const void *data)
