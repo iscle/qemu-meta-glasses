@@ -1104,6 +1104,8 @@ struct ArchCPU {
 
     /* Uniprocessor system with MP extensions */
     bool mp_is_up;
+    /* Cores are numbered in Aff1, and the threads of a core in Aff0 */
+    bool mp_is_mt;
 
     /*
      * Set if we tried *_set_cpu_features_from_host() during CPU instance_init

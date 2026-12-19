@@ -2208,6 +2208,9 @@ static void arm_cpu_realizefn(DeviceState *dev, Error **errp)
             if (cpu->mp_is_up) {
                 mpidr |= (1u << 30);
             }
+            if (cpu->mp_is_mt) {
+                mpidr |= (1u << 24);
+            }
         }
         SET_IDREG(&cpu->isar, MPIDR, mpidr);
     }
@@ -2514,6 +2517,7 @@ static const Property arm_cpu_properties[] = {
     DEFINE_PROP_UINT64("midr", ARMCPU, isar.idregs[MIDR_EL1_IDX], 0),
     DEFINE_PROP_UINT64("mp-affinity", ARMCPU,
                         mp_affinity, ARM64_AFFINITY_INVALID),
+    DEFINE_PROP_BOOL("mp-mt", ARMCPU, mp_is_mt, false),
     DEFINE_PROP_INT32("node-id", ARMCPU, node_id, CPU_UNSET_NUMA_NODE_ID),
     DEFINE_PROP_INT32("core-count", ARMCPU, core_count, -1),
     /* True to default to the backward-compat old CNTFRQ rather than 1Ghz */
