@@ -128,6 +128,16 @@ static ssize_t net_slirp_receive(NetClientState *nc, const uint8_t *buf, size_t 
 {
     SlirpState *s = DO_UPCAST(SlirpState, nc, nc);
 
+    /*
+     * On a hub, slirp also sees the frames which other guests exchange, and
+     * would answer them in the place of the destination. It takes only those
+     * to its own addresses then, which libslirp makes from 52:55 (IPv4) or
+     * 52:56 (IPv6) and the IP address, and those to groups.
+     */
+    if (size >= ETH_ALEN && !(buf[0] & 1) &&
+        (buf[0] != 0x52 || (buf[1] != 0x55 && buf[1] != 0x56))) {
+        return size;
+    }
     slirp_input(s->slirp, buf, size);
 
     return size;
