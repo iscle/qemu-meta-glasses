@@ -947,7 +947,7 @@ static void smmu_base_realize(DeviceState *dev, Error **errp)
                                      g_free, g_free);
     s->smmu_pcibus_by_busptr = g_hash_table_new(NULL, NULL);
 
-    if (!pci_bus) {
+    if (!pci_bus && !sbc->platform) {
         error_setg(errp, "SMMU is not attached to any PCI bus!");
         return;
     }
@@ -957,6 +957,10 @@ static void smmu_base_realize(DeviceState *dev, Error **errp)
     if (s->secure_memory) {
         address_space_init(&s->secure_memory_as, s->secure_memory,
                            "smmu-secure-memory-view");
+    }
+
+    if (!pci_bus) {
+        return;
     }
 
     if (!s->iommu_ops) {

@@ -177,6 +177,8 @@ struct SMMUBaseClass {
 
     DeviceRealize parent_realize;
 
+    /* The SMMU serves platform devices and needs no PCI bus */
+    bool platform;
 };
 
 #define TYPE_ARM_SMMU "arm-smmu"
