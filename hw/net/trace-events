@@ -555,6 +555,14 @@ wcn7850_mode(unsigned mode) "%u"
 # wcn7850_ap.c
 wcn7850_ap_receive(uint8_t type, size_t len) "type 0x%02x, %zu bytes"
 
+# wcn7850_bt.c
+wcn7850_bt_enable(int level) "%d"
+wcn7850_bt_command(uint16_t op, size_t len) "0x%04x, %zu bytes"
+wcn7850_bt_event(uint8_t event, size_t len) "0x%02x, %zu bytes"
+wcn7850_bt_sleep(const char *from, uint8_t value) "%s: 0x%02x"
+wcn7850_bt_file(uint8_t type, uint32_t size) "type %u, %u bytes"
+wcn7850_bt_remote(const char *from, uint8_t type, uint32_t len, uint16_t head) "from the %s: type %u, %u bytes, starting with 0x%04x"
+
 # wcn7850_ce.c
 wcn7850_ce_receive(unsigned ce, size_t len) "engine %u: %zu bytes"
 wcn7850_ce_send(unsigned ce, uint32_t len) "engine %u: %u bytes"
