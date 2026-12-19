@@ -352,6 +352,38 @@ static void sdhci_data_transfer(void *opaque);
 
 #define BLOCK_SIZE_MASK (4 * KiB - 1)
 
+/*
+ * Auto CMD23: before a command which reads or writes several blocks, set
+ * their count to the Argument 2 register (the SDMA System Address register,
+ * which is not used with ADMA)
+ */
+static bool sdhci_auto_cmd23(SDHCIState *s)
+{
+    SDRequest request;
+    uint8_t response[16];
+    uint8_t cmd = s->cmdreg >> 8;
+
+    if (!(s->trnmod & SDHC_TRNS_ACMD23) ||
+        !(s->cmdreg & SDHC_CMD_DATA_PRESENT) || (cmd != 18 && cmd != 25)) {
+        return true;
+    }
+    request.cmd = 23;
+    request.arg = s->sdmasysad;
+    trace_sdhci_auto_cmd23(request.arg);
+    if (sdbus_do_command(&s->sdbus, &request, response,
+                         sizeof(response)) == 4) {
+        return true;
+    }
+    trace_sdhci_error("timeout waiting for Auto CMD23 response");
+    s->acmd12errsts |= R_SDHC_ACMD12ERRSTS_TIMEOUT_ERR_MASK;
+    if (s->errintstsen & SDHC_EISEN_CMD12ERR) {
+        s->errintsts |= SDHC_EIS_CMD12ERR;
+        s->norintsts |= SDHC_NIS_ERR;
+    }
+    sdhci_update_irq(s);
+    return false;
+}
+
 static void sdhci_send_command(SDHCIState *s)
 {
     SDRequest request;
@@ -361,6 +393,9 @@ static void sdhci_send_command(SDHCIState *s)
 
     s->errintsts = 0;
     s->acmd12errsts = 0;
+    if (!sdhci_auto_cmd23(s)) {
+        return;
+    }
     request.cmd = s->cmdreg >> 8;
     request.arg = s->argument;
 
