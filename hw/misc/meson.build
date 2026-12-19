@@ -9,6 +9,11 @@ system_ss.add(when: 'CONFIG_IOMMU_TESTDEV', if_true: files('iommu-testdev.c'))
 system_ss.add(when: 'CONFIG_UNIMP', if_true: files('unimp.c'))
 system_ss.add(when: 'CONFIG_EMPTY_SLOT', if_true: files('empty_slot.c'))
 system_ss.add(when: 'CONFIG_AW2026', if_true: files('aw2026.c'))
+system_ss.add(when: 'CONFIG_META_GLASSES_MCU', if_true: files(
+  'meta_glasses_mcu.c',
+  'meta_glasses_rom.c',
+  'meta_glasses_spl.c',
+))
 system_ss.add(when: 'CONFIG_I2C_REGFILE', if_true: files('i2c_regfile.c'))
 system_ss.add(when: 'CONFIG_LED', if_true: files('led.c'))
 system_ss.add(when: 'CONFIG_META_STP', if_true: files('meta_stp.c'))

@@ -223,6 +223,11 @@ config META_STP
     bool
     select SSI
 
+config META_GLASSES_MCU
+    bool
+    select LED
+    select META_STP
+
 config AW2026
     bool
     select I2C
