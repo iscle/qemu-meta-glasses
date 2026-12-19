@@ -53,3 +53,9 @@ k230_gsdma_read(uint64_t addr, unsigned int size, uint64_t data) "K230 GSDMA rea
 k230_gsdma_write(uint64_t addr, unsigned int size, uint64_t data) "K230 GSDMA write: [0x%"PRIx64"] size %u <- 0x%"PRIx64
 k230_gsdma_read_sdma_llt(uint64_t addr, uint32_t cfg, uint32_t src_addr, uint32_t line_size, uint32_t line_cfg, uint32_t dst_addr, uint32_t next_llt_addr) "K230 GSDMA read SDMA LLT: addr=0x%"PRIx64" cfg=0x%"PRIx32" src=0x%"PRIx32" line_size=0x%"PRIx32" line_cfg=0x%"PRIx32" dst=0x%"PRIx32" next=0x%"PRIx32
 k230_gsdma_read_sdma_llt_failed(uint64_t addr) "K230 GSDMA read SDMA LLT failed: addr=0x%"PRIx64
+
+# qcom_bam.c
+qcom_bam_read(uint64_t offset, uint32_t value) "0x%05" PRIx64 " -> 0x%08x"
+qcom_bam_write(uint64_t offset, uint32_t value) "0x%05" PRIx64 " <- 0x%08x"
+qcom_bam_desc(unsigned pipe, unsigned pos, uint64_t addr, unsigned size, unsigned flags) "pipe %u at 0x%04x: address 0x%" PRIx64 " size 0x%x flags 0x%04x"
+qcom_bam_command(unsigned pipe, uint32_t addr, uint32_t value, uint32_t mask) "pipe %u: 0x%06x <- 0x%08x mask 0x%08x"
