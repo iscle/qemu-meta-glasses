@@ -227,3 +227,10 @@ apple_gfx_iosfc_unmap_memory(void *a, void *b, void *c, void *d, void *e, void *
 apple_gfx_iosfc_unmap_memory_region(void* mem, void *region) "unmapping @ %p from memory region %p"
 apple_gfx_iosfc_raise_irq(uint32_t vector) "vector=0x%x"
 
+# qcom_mdss.c
+qcom_mdss_read(uint64_t offset, uint32_t value) "0x%05" PRIx64 " -> 0x%08x"
+qcom_mdss_write(uint64_t offset, uint32_t value) "0x%05" PRIx64 " <- 0x%08x"
+qcom_mdss_reg_dma(int engine, int ctl, int queue, uint32_t addr, uint32_t cmd) "engine %d ctl %d queue %d: 0x%08x, 0x%08x"
+qcom_mdss_layer(int lm, unsigned stage, uint32_t format, uint32_t addr, uint32_t size, uint32_t xy) "mixer %d stage %u: format 0x%08x at 0x%08x, size 0x%08x at 0x%08x"
+qcom_mdss_intf_start(int intf, int64_t period) "interface %d, a frame takes %" PRId64 " ns"
+qcom_mdss_dsi_command(int dsi, uint32_t type, uint32_t data) "DSI %d type 0x%02x data 0x%04x"
