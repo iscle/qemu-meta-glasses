@@ -23,6 +23,7 @@ static const char * const led_color_name[] = {
     [LED_COLOR_AMBER]   = "amber",
     [LED_COLOR_ORANGE]  = "orange",
     [LED_COLOR_RED]     = "red",
+    [LED_COLOR_WHITE]   = "white",
 };
 
 static bool led_color_name_is_valid(const char *color_name)

@@ -31,6 +31,7 @@ typedef enum {          /* Coarse wavelength range */
     LED_COLOR_AMBER,    /* 590 nm */
     LED_COLOR_ORANGE,   /* 615 nm */
     LED_COLOR_RED,      /* 630 nm */
+    LED_COLOR_WHITE,
 } LEDColor;
 
 struct LEDState {
