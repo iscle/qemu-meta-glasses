@@ -219,6 +219,10 @@ config AUX
 config UNIMP
     bool
 
+config META_STP
+    bool
+    select SSI
+
 config AW2026
     bool
     select I2C

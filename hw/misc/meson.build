@@ -11,6 +11,7 @@ system_ss.add(when: 'CONFIG_EMPTY_SLOT', if_true: files('empty_slot.c'))
 system_ss.add(when: 'CONFIG_AW2026', if_true: files('aw2026.c'))
 system_ss.add(when: 'CONFIG_I2C_REGFILE', if_true: files('i2c_regfile.c'))
 system_ss.add(when: 'CONFIG_LED', if_true: files('led.c'))
+system_ss.add(when: 'CONFIG_META_STP', if_true: files('meta_stp.c'))
 system_ss.add(when: 'CONFIG_PVPANIC_COMMON', if_true: files('pvpanic.c'))
 
 # ARM devices
