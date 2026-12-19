@@ -676,6 +676,24 @@ config QCOM_SMMU500
     bool
     select ARM_SMMUV3
 
+config QCOM_SAR2130P
+    bool
+    select ARM_GIC
+    select ARM_MMIO_GTIMER
+    select ARM_V7M
+    select PCI_EXPRESS_QCOM
+    select QCOM_ADRENO
+    select QCOM_APSS
+    select QCOM_CRYPTO
+    select QCOM_DWC3
+    select QCOM_GPI
+    select QCOM_MDSS
+    select SPLIT_IRQ
+    select QCOM_SDHCI
+    select QCOM_SMMU500
+    select QCOM_SNAPDRAGON
+    select QCOM_TLMM
+
 config TEGRA241_CMDQV
     bool
     depends on ARM_SMMUV3_ACCEL
