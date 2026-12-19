@@ -596,6 +596,11 @@ typedef struct TCGIOMMUNotifier {
     bool active;
 } TCGIOMMUNotifier;
 
+static void tcg_iommu_flush(CPUState *cpu, run_on_cpu_data data)
+{
+    tlb_flush(cpu);
+}
+
 static void tcg_iommu_unmap_notify(IOMMUNotifier *n, IOMMUTLBEntry *iotlb)
 {
     TCGIOMMUNotifier *notifier = container_of(n, TCGIOMMUNotifier, n);
@@ -603,8 +608,13 @@ static void tcg_iommu_unmap_notify(IOMMUNotifier *n, IOMMUTLBEntry *iotlb)
     if (!notifier->active) {
         return;
     }
-    tlb_flush(notifier->cpu);
     notifier->active = false;
+    if (qemu_cpu_is_self(notifier->cpu)) {
+        tlb_flush(notifier->cpu);
+    } else {
+        /* Only the thread of the CPU may touch its TLB */
+        async_run_on_cpu(notifier->cpu, tcg_iommu_flush, RUN_ON_CPU_NULL);
+    }
     /* We leave the notifier struct on the list to avoid reallocating it later.
      * Generally the number of IOMMUs a CPU deals with will be small.
      * In any case we can't unregister the iommu notifier from a notify
