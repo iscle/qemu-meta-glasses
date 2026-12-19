@@ -35,6 +35,7 @@
 #include "qemu/osdep.h"
 #include "qemu/units.h"
 #include "qemu/cutils.h"
+#include "qemu/memalign.h"
 #include "qemu/bswap.h"
 #include "hw/core/irq.h"
 #include "hw/core/registerfields.h"
@@ -196,6 +197,14 @@ struct SDState {
     uint32_t data_offset;
     size_t data_size;
     uint8_t data[512];
+    /*
+     * Blocks which were read in advance for the current command, and where
+     * they are in the image
+     */
+    uint8_t *readahead;
+    uint64_t readahead_start;
+    uint32_t readahead_len;
+    uint32_t readahead_next_len;
     struct {
         uint32_t write_counter;
         uint8_t key[RPMB_KEY_MAC_LEN];
@@ -911,6 +920,12 @@ static inline uint64_t sd_addr_to_wpnum(uint64_t addr)
     return addr >> (HWBLOCK_SHIFT + SECTOR_SHIFT + WPGROUP_SHIFT);
 }
 
+static void sd_blk_drop_readahead(SDState *sd)
+{
+    sd->readahead_len = 0;
+    sd->readahead_next_len = 0;
+}
+
 static void sd_reset(DeviceState *dev)
 {
     SDState *sd = SDMMC_COMMON(dev);
@@ -956,6 +971,7 @@ static void sd_reset(DeviceState *dev)
     sd->dat_lines = 0xf;
     sd->cmd_line = true;
     sd->multi_blk_cnt = 0;
+    sd_blk_drop_readahead(sd);
 }
 
 static bool sd_get_inserted(SDState *sd)
@@ -1129,10 +1145,46 @@ static const VMStateDescription sd_vmstate = {
     },
 };
 
+#define READAHEAD_MIN   (8 * 512)
+#define READAHEAD_MAX   (256 * 512)
+
+/*
+ * Read @len bytes at @addr of the image, for a command which reads multiple
+ * blocks and is likely to go on after them. The host is asked for twice as
+ * much each time.
+ */
+static bool sd_blk_readahead(SDState *sd, uint64_t addr, uint32_t len)
+{
+    uint64_t remaining = blk_getlength(sd->blk) - addr;
+
+    if (!sd->readahead_len || addr < sd->readahead_start ||
+        addr + len > sd->readahead_start + sd->readahead_len) {
+        uint32_t ahead = MAX(sd->readahead_next_len, READAHEAD_MIN);
+
+        sd->readahead_next_len = MIN(ahead * 2, READAHEAD_MAX);
+        if (sd->multi_blk_cnt) {
+            ahead = MIN(ahead, (uint64_t)sd->multi_blk_cnt * len);
+        }
+        ahead = MIN(ahead, remaining);
+        sd->readahead_len = 0;
+        if (ahead < len ||
+            blk_pread(sd->blk, addr, ahead, sd->readahead, 0) < 0) {
+            return false;
+        }
+        sd->readahead_start = addr;
+        sd->readahead_len = ahead;
+    }
+    memcpy(sd->data, sd->readahead + (addr - sd->readahead_start), len);
+    return true;
+}
+
 static void sd_blk_read(SDState *sd, uint64_t addr, uint32_t len)
 {
     trace_sdcard_read_block(addr, len);
     addr += sd_part_offset(sd);
+    if (sd->blk && sd->current_cmd == 18 && sd_blk_readahead(sd, addr, len)) {
+        return;
+    }
     if (!sd->blk || blk_pread(sd->blk, addr, len, sd->data, 0) < 0) {
         fprintf(stderr, "sd_blk_read: read error on host side\n");
     }
@@ -2518,6 +2570,8 @@ static size_t sd_do_command(SDState *sd, SDRequest *req,
         return 0;
     }
 
+    sd_blk_drop_readahead(sd);
+
     if (sd->state == sd_inactive_state) {
         rtype = sd_illegal;
         goto send_response;
@@ -2722,11 +2776,8 @@ static size_t sd_write_data(SDState *sd, const void *buf, size_t length)
         break;
 
     case 25:  /* CMD25:  WRITE_MULTIPLE_BLOCK */
-        /*
-         * Only read one byte at a time. We will be called again with the
-         * remaining.
-         */
-        length = 1;
+        /* Only up to the end of a block. We will be called again. */
+        length = MIN(length, blk_len - sd->data_offset);
 
         if (sd->data_offset == 0) {
             /* Start of the block - let's check the address is valid */
@@ -2741,7 +2792,8 @@ static size_t sd_write_data(SDState *sd, const void *buf, size_t length)
                 }
             }
         }
-        sd->data[sd->data_offset++] = value[0];
+        memcpy(sd->data + sd->data_offset, value, length);
+        sd->data_offset += length;
         if (sd->data_offset >= blk_len) {
             /* TODO: Check CRC before committing */
             sd->state = sd_programming_state;
@@ -2840,7 +2892,6 @@ static size_t sd_read_data(SDState *sd, void *buf, size_t length)
     const uint8_t dummy_byte = 0x00;
     unsigned int partition_access;
     uint32_t blk_len;
-    uint8_t *value = buf;
 
     if (!sd->blk || !blk_is_inserted(sd->blk)) {
         memset(buf, dummy_byte, length);
@@ -2880,16 +2931,13 @@ static size_t sd_read_data(SDState *sd, void *buf, size_t length)
         break;
 
     case 18:  /* CMD18:  READ_MULTIPLE_BLOCK */
-        /*
-         * We will only read one byte at a time. We will be called again with
-         * the remaining buffer.
-         */
-        length = 1;
+        /* Only up to the end of a block. We will be called again. */
+        length = MIN(length, blk_len - sd->data_offset);
 
         if (sd->data_offset == 0) {
             if (!address_in_range(sd, "READ_MULTIPLE_BLOCK",
                                   sd->data_start, blk_len)) {
-                *value = dummy_byte;
+                memset(buf, dummy_byte, length);
                 return length;
             }
             partition_access = sd->ext_csd[EXT_CSD_PART_CONFIG]
@@ -2900,7 +2948,8 @@ static size_t sd_read_data(SDState *sd, void *buf, size_t length)
                 sd_blk_read(sd, sd->data_start, blk_len);
             }
         }
-        *value = sd->data[sd->data_offset++];
+        memcpy(buf, sd->data + sd->data_offset, length);
+        sd->data_offset += length;
 
         if (sd->data_offset >= blk_len) {
             sd->data_start += blk_len;
@@ -3102,6 +3151,7 @@ static void sd_instance_finalize(Object *obj)
     SDState *sd = SDMMC_COMMON(obj);
 
     timer_free(sd->ocr_power_timer);
+    qemu_vfree(sd->readahead);
 }
 
 static void sd_blk_size_error(SDState *sd, int64_t blk_size,
@@ -3180,6 +3230,7 @@ static void sd_realize(DeviceState *dev, Error **errp)
             return;
         }
         blk_set_dev_ops(sd->blk, &sd_block_ops, sd);
+        sd->readahead = blk_blockalign(sd->blk, READAHEAD_MAX);
     }
     if (!QEMU_IS_ALIGNED(sd->boot_part_size, 128 * KiB) ||
         sd->boot_part_size > 255 * 128 * KiB) {
