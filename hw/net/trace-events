@@ -545,3 +545,49 @@ bcm2838_genet_tx_dma_ring_active(unsigned int ring, const char *ring_state) "rin
 bcm2838_genet_tx_request(unsigned int ring_idx, uint32_t prod_idx, uint32_t cons_idx) "ring %u, PROD_INDEX %u, CONS_INDEX %u"
 bcm2838_genet_tx(unsigned int ring_idx, uint64_t desc_idx, uint32_t desc_status, uint64_t data_addr) "ring %u, descriptor %" PRIu64 ": 0x%08x, data @ 0x%08" PRIx64
 bcm2838_genet_rx_dma_ring_active(unsigned int ring, const char *ring_state) "ring %u is %s"
+
+# wcn7850.c
+wcn7850_read(uint32_t addr) "address 0x%08x"
+wcn7850_write(uint32_t addr, uint64_t value) "address 0x%08x value 0x%" PRIx64
+
+wcn7850_mode(unsigned mode) "%u"
+
+# wcn7850_ap.c
+wcn7850_ap_receive(uint8_t type, size_t len) "type 0x%02x, %zu bytes"
+
+# wcn7850_ce.c
+wcn7850_ce_receive(unsigned ce, size_t len) "engine %u: %zu bytes"
+wcn7850_ce_send(unsigned ce, uint32_t len) "engine %u: %u bytes"
+wcn7850_shadow(unsigned index, uint32_t addr) "%u: address 0x%08x"
+
+# wcn7850_htc.c
+wcn7850_htc_connect(unsigned service, unsigned ep, unsigned status) "service 0x%x endpoint %u status %u"
+
+# wcn7850_htt.c
+wcn7850_htt_receive(uint8_t type, size_t len) "type 0x%x, %zu bytes"
+wcn7850_peer(unsigned vdev, unsigned id, bool present) "interface %u: station %u present %d"
+wcn7850_ring_setup(unsigned ring, uint64_t base, uint32_t size) "ring %u at 0x%" PRIx64 ", 0x%x words"
+wcn7850_rx_config(unsigned ring, uint32_t size, uint32_t packet, uint32_t mpdu, uint32_t msdu, uint32_t mpdu_mask, uint32_t msdu_mask) "ring %u: size 0x%x offsets 0x%08x 0x%08x 0x%08x masks 0x%x 0x%x"
+
+# wcn7850_dp.c
+wcn7850_tx(unsigned ring, unsigned vdev, size_t len, bool up) "ring %u interface %u: %zu bytes, up %d"
+wcn7850_rx(unsigned vdev, size_t len) "interface %u: %zu bytes"
+wcn7850_rx_drop(unsigned vdev, size_t len) "interface %u: %zu bytes"
+wcn7850_reo_command(unsigned tag, uint32_t header) "command %u header 0x%08x"
+
+# wcn7850_wmi.c
+wcn7850_scan(uint32_t id, unsigned channels, unsigned dwell) "id 0x%x: %u channels, %u ms each"
+wcn7850_wmi_command(uint32_t id, size_t len) "0x%x, %zu bytes"
+wcn7850_wmi_event(uint32_t id, unsigned len) "0x%x, %u bytes"
+
+# wcn7850_wlfw.c
+wcn7850_ipcr_receive(uint32_t type, uint32_t src, uint32_t dst, uint32_t size) "type %u from port 0x%x to 0x%x, %u bytes"
+wcn7850_qmi(const char *kind, uint16_t id, unsigned len) "%s 0x%x, %u bytes"
+
+# wcn7850_mhi.c
+wcn7850_mhi_write(uint64_t offset, uint64_t value) "offset 0x%" PRIx64 " value 0x%" PRIx64
+wcn7850_mhi_event(unsigned ring, uint64_t ptr, uint32_t dword0, uint32_t dword1) "ring %u: 0x%" PRIx64 " 0x%08x 0x%08x"
+wcn7850_mhi_state(unsigned state) "%u"
+wcn7850_mhi_ee(unsigned ee) "%u"
+wcn7850_mhi_command(unsigned cmd, unsigned ch) "command %u channel %u"
+wcn7850_load(const char *stage, uint64_t size, uint32_t status) "%s: %" PRIu64 " bytes, status 0x%08x"
