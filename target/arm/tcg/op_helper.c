@@ -26,6 +26,7 @@
 #include "accel/tcg/cpu-loop.h"
 #include "accel/tcg/probe.h"
 #include "cpregs.h"
+#include "hw/core/irq.h"
 
 #define SIGNBIT (uint32_t)0x80000000
 #define SIGNBIT64 ((uint64_t)1 << 63)
@@ -396,6 +397,12 @@ void HELPER(wfi)(CPUARMState *env, uint32_t insn_len)
 
         raise_exception(env, excp, syn_wfx(1, 0xe, 0, false, WFI, insn_len == 2),
                         target_el);
+    }
+
+    if (env->cp15.a55.cpupwrctlr & 1) { /* CORE_PWRDN_EN */
+        bql_lock();
+        qemu_irq_pulse(env_archcpu(env)->power_down_request);
+        bql_unlock();
     }
 
     qatomic_set(&env->halt_reason, HALT_WFI);

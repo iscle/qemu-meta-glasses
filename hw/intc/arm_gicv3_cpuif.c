@@ -1058,6 +1058,10 @@ void gicv3_cpuif_update(GICv3CPUState *cs)
     trace_gicv3_cpuif_update(gicv3_redist_affid(cs), cs->hppi.irq,
                              cs->hppi.grp, cs->hppi.prio);
 
+    qemu_set_irq(cs->wake_request,
+                 (cs->gicr_waker & GICR_WAKER_ProcessorSleep) &&
+                 cs->hppi.prio != 0xff);
+
     if (cs->hppi.grp == GICV3_G1 && !arm_feature(env, ARM_FEATURE_EL3)) {
         /* If a Security-enabled GIC sends a G1S interrupt to a
          * Security-disabled CPU, we must treat it as if it were G0.

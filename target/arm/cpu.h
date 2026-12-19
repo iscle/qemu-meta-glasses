@@ -1023,6 +1023,11 @@ struct ArchCPU {
     qemu_irq gicv3_maintenance_interrupt;
     /* GPIO output for the PMU interrupt */
     qemu_irq pmu_interrupt;
+    /*
+     * GPIO output which is pulsed when the core executed WFI after software
+     * enabled that it is powered down then. This is up to the board.
+     */
+    qemu_irq power_down_request;
 
     /* MemoryRegion to use for secure physical accesses */
     MemoryRegion *secure_memory;
@@ -1104,6 +1109,12 @@ struct ArchCPU {
 
     /* Uniprocessor system with MP extensions */
     bool mp_is_up;
+    /*
+     * Define registers which replace those that are registered for the
+     * features of the core
+     */
+    void (*register_impdef_cp_regs)(ARMCPU *cpu);
+
     /* Cores are numbered in Aff1, and the threads of a core in Aff0 */
     bool mp_is_mt;
 

@@ -441,6 +441,11 @@ static const ARMCPRegInfo cortex_a55_cp_reginfo[] = {
     A55_REG("CPUAMEVCNTR12_EL0", 3, 12, 2, amevcntr[6], .access = PL3_RW),
 };
 
+static void a55_register_impdef_cp_regs(ARMCPU *cpu)
+{
+    define_arm_cp_regs(cpu, cortex_a55_cp_reginfo);
+}
+
 static void aarch64_a55_initfn(Object *obj)
 {
     ARMCPU *cpu = ARM_CPU(obj);
@@ -514,7 +519,7 @@ static void aarch64_a55_initfn(Object *obj)
     /* From D5.4 AArch64 PMU register summary */
     cpu->isar.reset_pmcr_el0 = 0x410b3000;
 
-    define_arm_cp_regs(cpu, cortex_a55_cp_reginfo);
+    cpu->register_impdef_cp_regs = a55_register_impdef_cp_regs;
 }
 
 static void aarch64_a72_initfn(Object *obj)

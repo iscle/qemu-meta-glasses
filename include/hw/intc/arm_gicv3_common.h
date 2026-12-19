@@ -131,6 +131,11 @@ struct GICv3CPUState {
     qemu_irq parent_fiq;
     qemu_irq parent_virq;
     qemu_irq parent_vfiq;
+    /*
+     * WakeRequest: an interrupt is pending while GICR_WAKER.ProcessorSleep is
+     * set
+     */
+    qemu_irq wake_request;
     qemu_irq parent_nmi;
     qemu_irq parent_vnmi;
 

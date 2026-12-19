@@ -1285,6 +1285,8 @@ static void arm_cpu_initfn(Object *obj)
                              "gicv3-maintenance-interrupt", 1);
     qdev_init_gpio_out_named(DEVICE(cpu), &cpu->pmu_interrupt,
                              "pmu-interrupt", 1);
+    qdev_init_gpio_out_named(DEVICE(cpu), &cpu->power_down_request,
+                             "power-down-request", 1);
 #endif
 
     /* DTB consumers generally don't in fact care what the 'compatible'
@@ -2423,6 +2425,9 @@ static void arm_cpu_realizefn(DeviceState *dev, Error **errp)
 #endif
 
     register_cp_regs_for_features(cpu);
+    if (cpu->register_impdef_cp_regs) {
+        cpu->register_impdef_cp_regs(cpu);
+    }
     arm_cpu_register_gdb_regs_for_features(cpu);
     arm_cpu_register_gdb_commands(cpu);
 
