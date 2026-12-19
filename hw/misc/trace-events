@@ -478,3 +478,14 @@ tt_atlantis_prcm_write(uint32_t domain, uint64_t offset, uint64_t data) "domain 
 # qcom_clkctl.c
 qcom_clkctl_read(const char *name, uint64_t offset, uint32_t value) "%s: 0x%05" PRIx64 " -> 0x%08x"
 qcom_clkctl_write(const char *name, uint64_t offset, uint32_t value) "%s: 0x%05" PRIx64 " <- 0x%08x"
+
+# qcom_ddrss.c
+qcom_ddrss_command(unsigned op, unsigned ranks, unsigned mr, unsigned data) "op 0x%03x ranks %u mr %u data 0x%02x"
+qcom_ddrss_eyes(uint32_t clock_ps, uint16_t read, uint16_t write) "clock %u ps, errors on read 0x%04x, write 0x%04x"
+qcom_ddrss_phy_table(uint32_t period, unsigned entry) "period %u ps, entry %u"
+qcom_ddrss_read(const char *block, uint64_t offset, uint32_t value) "%s 0x%05" PRIx64 " -> 0x%08x"
+qcom_ddrss_write(const char *block, uint64_t offset, uint32_t value) "%s 0x%05" PRIx64 " <- 0x%08x"
+
+# qcom_shrm.c
+qcom_shrm_irq(unsigned irq, uint32_t pc) "irq %u at pc 0x%08x"
+qcom_shrm_run(bool run) "%d"
