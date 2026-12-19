@@ -182,6 +182,7 @@ system_ss.add(when: 'CONFIG_AXIADO_CLK', if_true: files('axiado_clk.c'))
 
 # Qualcomm Hexagon DSP subsystems
 system_ss.add(when: 'CONFIG_QCOM_SNAPDRAGON', if_true: files(
+  'qcom_aop.c',
   'qcom_clkctl.c',
   'qcom_cpucp.c',
   'qcom_prng.c',
@@ -189,7 +190,10 @@ system_ss.add(when: 'CONFIG_QCOM_SNAPDRAGON', if_true: files(
   'qcom_ddrss.c',
   'qcom_shrm.c',
   'rv32_core.c',
+  'qcom_pdc.c',
   'qcom_pimem.c',
+  'qcom_rpmh.c',
+  'qcom_rpmh_rsc.c',
   'qcom_tsens.c',
   'qcom_tcsr_mutex.c',
   'qcom_vmidmt.c',

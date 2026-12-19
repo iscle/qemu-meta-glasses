@@ -475,6 +475,14 @@ restore_host_x86_igvm(void) ""
 tt_atlantis_prcm_read(uint32_t domain, uint64_t offset, uint64_t data) "domain 0x%02x offset 0x%" PRIx64 " data 0x%" PRIx64
 tt_atlantis_prcm_write(uint32_t domain, uint64_t offset, uint64_t data) "domain 0x%02x offset 0x%" PRIx64 " data 0x%" PRIx64
 
+# qcom_rpmh_rsc.c
+qcom_rpmh_rsc_request(const char *path, unsigned voter, unsigned tcs, unsigned cmd, const char *op, uint32_t addr, uint32_t data) "%s: voter %u TCS %u.%u %s 0x%05x 0x%08x"
+qcom_rpmh_rsc_complete(const char *path, unsigned voter, unsigned tcs, unsigned cmd, uint32_t data) "%s: voter %u TCS %u.%u response 0x%08x"
+qcom_rpmh_rsc_done(const char *path, unsigned drv, unsigned tcs) "%s: DRV %u TCS %u done"
+
+# qcom_aop.c
+qcom_aop_release(void) "core starts"
+
 # qcom_clkctl.c
 qcom_clkctl_read(const char *name, uint64_t offset, uint32_t value) "%s: 0x%05" PRIx64 " -> 0x%08x"
 qcom_clkctl_write(const char *name, uint64_t offset, uint32_t value) "%s: 0x%05" PRIx64 " <- 0x%08x"
@@ -495,6 +503,15 @@ qcom_ddrss_write(const char *block, uint64_t offset, uint32_t value) "%s 0x%05" 
 # qcom_shrm.c
 qcom_shrm_irq(unsigned irq, uint32_t pc) "irq %u at pc 0x%08x"
 qcom_shrm_run(bool run) "%d"
+
+# qcom_rpmh.c
+qcom_vrm_read(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%" PRIx32
+qcom_vrm_write(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%" PRIx32
+qcom_bcm_read(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%" PRIx32
+qcom_bcm_write(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%" PRIx32
+qcom_bcm_seq(unsigned pc, uint16_t insn) "pc 0x%x insn 0x%04x"
+qcom_arc_read(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%" PRIx32
+qcom_arc_write(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%" PRIx32
 
 # qcom_cpucp.c
 qcom_cpucp_run(bool run) "%d"
