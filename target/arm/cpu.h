@@ -578,6 +578,34 @@ typedef struct CPUArchState {
         uint64_t mecid_rl_a_el3;
         uint64_t vmecid_p_el2;
         uint64_t vmecid_a_el2;
+        /* Implementation defined registers of the Cortex-A55 */
+        struct {
+            uint64_t actlr[2]; /* ACTLR_EL2, ACTLR_EL3 */
+            uint64_t errselr;
+            /* Error records: core memories, DSU memories */
+            uint64_t erxctlr[2];
+            uint64_t erxstatus[2];
+            uint64_t erxaddr[2];
+            uint64_t erxmisc0[2];
+            uint64_t erxmisc1[2];
+            uint64_t cpuactlr[2];
+            uint64_t cpuectlr;
+            uint64_t cpupwrctlr;
+            uint64_t clusteractlr;
+            uint64_t clusterectlr;
+            uint64_t clusterpwrctlr;
+            uint64_t clusterpwrdn;
+            uint64_t clustersid[3];
+            uint64_t clusterpartcr;
+            uint64_t clusterbusqos;
+            /* Instruction patching: control, opcode, mask */
+            uint64_t cpupselr;
+            uint64_t cpupcr[8];
+            uint64_t cpupor[8];
+            uint64_t cpupmr[8];
+            uint64_t amcnten[2];
+            uint64_t amevcntr[7];
+        } a55;
     } cp15;
 
     struct {

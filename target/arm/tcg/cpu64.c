@@ -202,6 +202,245 @@ static void cpu_max_get_l0gptsz(Object *obj, Visitor *v, const char *name,
 static const Property arm_cpu_lpa2_property =
     DEFINE_PROP_BOOL("lpa2", ARMCPU, prop_lpa2, true);
 
+/*
+ * Error records of the Cortex-A55: record 0 is for the memories of the core,
+ * record 1 for those of the DSU. There are never any errors to report.
+ */
+#define A55_NUM_ERR_RECORDS 2
+#define A55_ERXFR           0x29a2
+
+static uint64_t *a55_bank(CPUARMState *env, const ARMCPRegInfo *ri)
+{
+    return (uint64_t *)((char *)env + ri->fieldoffset);
+}
+
+static uint64_t a55_erx_read(CPUARMState *env, const ARMCPRegInfo *ri)
+{
+    uint64_t n = env->cp15.a55.errselr;
+
+    return n < A55_NUM_ERR_RECORDS ? a55_bank(env, ri)[n] : 0;
+}
+
+static void a55_erx_write(CPUARMState *env, const ARMCPRegInfo *ri,
+                          uint64_t value)
+{
+    uint64_t n = env->cp15.a55.errselr;
+
+    if (n < A55_NUM_ERR_RECORDS) {
+        a55_bank(env, ri)[n] = value;
+    }
+}
+
+static void a55_erxstatus_write(CPUARMState *env, const ARMCPRegInfo *ri,
+                                uint64_t value)
+{
+    uint64_t n = env->cp15.a55.errselr;
+
+    /* Write one to clear */
+    if (n < A55_NUM_ERR_RECORDS) {
+        env->cp15.a55.erxstatus[n] &= ~value;
+    }
+}
+
+static uint64_t a55_erxfr_read(CPUARMState *env, const ARMCPRegInfo *ri)
+{
+    return env->cp15.a55.errselr < A55_NUM_ERR_RECORDS ? A55_ERXFR : 0;
+}
+
+static void a55_errselr_write(CPUARMState *env, const ARMCPRegInfo *ri,
+                              uint64_t value)
+{
+    raw_write(env, ri, value & 0xffff);
+}
+
+/* Instruction patches are selected with CPUPSELR_EL3. They have no effect. */
+static uint64_t a55_patch_read(CPUARMState *env, const ARMCPRegInfo *ri)
+{
+    return a55_bank(env, ri)[env->cp15.a55.cpupselr & 7];
+}
+
+static void a55_patch_write(CPUARMState *env, const ARMCPRegInfo *ri,
+                            uint64_t value)
+{
+    a55_bank(env, ri)[env->cp15.a55.cpupselr & 7] = value;
+}
+
+static void a55_amcntenset_write(CPUARMState *env, const ARMCPRegInfo *ri,
+                                 uint64_t value)
+{
+    raw_write(env, ri, raw_read(env, ri) | value);
+}
+
+static void a55_amcntenclr_write(CPUARMState *env, const ARMCPRegInfo *ri,
+                                 uint64_t value)
+{
+    raw_write(env, ri, raw_read(env, ri) & ~value);
+}
+
+/*
+ * Writes below EL3 and EL2 to the registers which control the core and the
+ * DSU need to be enabled in ACTLR_EL3 and ACTLR_EL2.
+ */
+#define A55_ACTLR_ACTLREN       (1 << 0)
+#define A55_ACTLR_ECTLREN       (1 << 1)
+#define A55_ACTLR_PWREN         (1 << 7)
+#define A55_ACTLR_SMEN          (1 << 10)
+#define A55_ACTLR_TSIDEN        (1 << 11)
+#define A55_ACTLR_MASK          0x1cb3
+
+static CPAccessResult a55_access_ctl(CPUARMState *env, bool read,
+                                     uint64_t enable)
+{
+    int el = arm_current_el(env);
+
+    if (!read && el < 2 && arm_is_el2_enabled(env) &&
+        !(env->cp15.a55.actlr[0] & enable)) {
+        return CP_ACCESS_TRAP_EL2;
+    }
+    if (!read && el < 3 && !(env->cp15.a55.actlr[1] & enable)) {
+        return CP_ACCESS_TRAP_EL3;
+    }
+    return CP_ACCESS_OK;
+}
+
+#define A55_ACCESS(NAME, BIT)                                               \
+    static CPAccessResult NAME(CPUARMState *env, const ARMCPRegInfo *ri,    \
+                               bool read)                                   \
+    {                                                                       \
+        return a55_access_ctl(env, read, BIT);                              \
+    }
+
+A55_ACCESS(a55_access_actlr, A55_ACTLR_ACTLREN)
+A55_ACCESS(a55_access_ectlr, A55_ACTLR_ECTLREN)
+A55_ACCESS(a55_access_pwr, A55_ACTLR_PWREN)
+A55_ACCESS(a55_access_sm, A55_ACTLR_SMEN)
+A55_ACCESS(a55_access_tsid, A55_ACTLR_TSIDEN)
+
+static void a55_actlr_write(CPUARMState *env, const ARMCPRegInfo *ri,
+                            uint64_t value)
+{
+    raw_write(env, ri, value & A55_ACTLR_MASK);
+}
+
+#define A55_REG(NAME, OP1, CRM, OP2, FIELD, ...)                            \
+    { .name = NAME, .state = ARM_CP_STATE_AA64,                             \
+      .opc0 = 3, .opc1 = OP1, .crn = 15, .crm = CRM, .opc2 = OP2,           \
+      .fieldoffset = offsetof(CPUARMState, cp15.a55.FIELD), __VA_ARGS__ }
+
+#define A55_ERX(NAME, CRM, OP2, ...)                                        \
+    { .name = NAME, .state = ARM_CP_STATE_AA64,                             \
+      .opc0 = 3, .opc1 = 0, .crn = 5, .crm = CRM, .opc2 = OP2,              \
+      __VA_ARGS__ }
+
+#define A55_ERX_BANKED(NAME, CRM, OP2, FIELD)                               \
+    A55_ERX(NAME, CRM, OP2, .access = PL1_RW, .type = ARM_CP_NO_RAW,        \
+            .fieldoffset = offsetof(CPUARMState, cp15.a55.FIELD),           \
+            .readfn = a55_erx_read, .writefn = a55_erx_write)
+
+static const ARMCPRegInfo cortex_a55_cp_reginfo[] = {
+    A55_ERX("ERRIDR_EL1", 3, 0, .access = PL1_R,
+            .type = ARM_CP_CONST | ARM_CP_OVERRIDE,
+            .resetvalue = A55_NUM_ERR_RECORDS),
+    A55_ERX("ERRSELR_EL1", 3, 1, .access = PL1_RW,
+            .fieldoffset = offsetof(CPUARMState, cp15.a55.errselr),
+            .writefn = a55_errselr_write),
+    A55_ERX("ERXFR_EL1", 4, 0, .access = PL1_R, .type = ARM_CP_NO_RAW,
+            .readfn = a55_erxfr_read),
+    A55_ERX_BANKED("ERXCTLR_EL1", 4, 1, erxctlr),
+    A55_ERX("ERXSTATUS_EL1", 4, 2, .access = PL1_RW, .type = ARM_CP_NO_RAW,
+            .fieldoffset = offsetof(CPUARMState, cp15.a55.erxstatus),
+            .readfn = a55_erx_read, .writefn = a55_erxstatus_write),
+    A55_ERX_BANKED("ERXADDR_EL1", 4, 3, erxaddr),
+    A55_ERX_BANKED("ERXMISC0_EL1", 5, 0, erxmisc0),
+    A55_ERX_BANKED("ERXMISC1_EL1", 5, 1, erxmisc1),
+
+    { .name = "ACTLR_EL2", .state = ARM_CP_STATE_BOTH,
+      .opc0 = 3, .opc1 = 4, .crn = 1, .crm = 0, .opc2 = 1,
+      .access = PL2_RW, .type = ARM_CP_OVERRIDE,
+      .fieldoffset = offsetof(CPUARMState, cp15.a55.actlr[0]),
+      .writefn = a55_actlr_write },
+    { .name = "ACTLR_EL3", .state = ARM_CP_STATE_AA64,
+      .opc0 = 3, .opc1 = 6, .crn = 1, .crm = 0, .opc2 = 1,
+      .access = PL3_RW, .type = ARM_CP_OVERRIDE,
+      .fieldoffset = offsetof(CPUARMState, cp15.a55.actlr[1]),
+      .writefn = a55_actlr_write },
+
+    /* CPUCFR_EL1: ECC is present in the core and there is a DSU */
+    { .name = "CPUCFR_EL1", .state = ARM_CP_STATE_AA64,
+      .opc0 = 3, .opc1 = 0, .crn = 15, .crm = 0, .opc2 = 0,
+      .access = PL1_R, .type = ARM_CP_CONST, .resetvalue = 1 },
+    A55_REG("CPUACTLR_EL1", 0, 1, 0, cpuactlr[0], .access = PL1_RW,
+            .accessfn = a55_access_actlr),
+    A55_REG("CPUACTLR2_EL1", 0, 1, 1, cpuactlr[1], .access = PL1_RW,
+            .accessfn = a55_access_actlr),
+    A55_REG("CPUECTLR_EL1", 0, 1, 4, cpuectlr, .access = PL1_RW,
+            .accessfn = a55_access_ectlr),
+    A55_REG("CPUPWRCTLR_EL1", 0, 2, 7, cpupwrctlr, .access = PL1_RW,
+            .accessfn = a55_access_pwr),
+
+    /* Registers of the DSU. They are shared by the cores of a cluster. */
+    A55_REG("CLUSTERACTLR_EL1", 0, 3, 3, clusteractlr, .access = PL1_RW,
+            .accessfn = a55_access_actlr),
+    A55_REG("CLUSTERECTLR_EL1", 0, 3, 4, clusterectlr, .access = PL1_RW,
+            .accessfn = a55_access_ectlr),
+    A55_REG("CLUSTERPWRCTLR_EL1", 0, 3, 5, clusterpwrctlr, .access = PL1_RW,
+            .accessfn = a55_access_pwr),
+    A55_REG("CLUSTERPWRDN_EL1", 0, 3, 6, clusterpwrdn, .access = PL1_RW,
+            .accessfn = a55_access_pwr),
+    A55_REG("CLUSTERTHREADSID_EL1", 0, 4, 0, clustersid[0],
+            .access = PL1_RW, .accessfn = a55_access_tsid),
+    A55_REG("CLUSTERACPSID_EL1", 0, 4, 1, clustersid[1], .access = PL1_RW,
+            .accessfn = a55_access_sm),
+    A55_REG("CLUSTERSTASHSID_EL1", 0, 4, 2, clustersid[2],
+            .access = PL1_RW, .accessfn = a55_access_sm),
+    A55_REG("CLUSTERPARTCR_EL1", 0, 4, 3, clusterpartcr, .access = PL1_RW,
+            .accessfn = a55_access_sm),
+    A55_REG("CLUSTERBUSQOS_EL1", 0, 4, 4, clusterbusqos, .access = PL1_RW,
+            .accessfn = a55_access_sm),
+
+    A55_REG("CPUPSELR_EL3", 6, 8, 0, cpupselr, .access = PL3_RW),
+    A55_REG("CPUPCR_EL3", 6, 8, 1, cpupcr, .access = PL3_RW,
+            .type = ARM_CP_NO_RAW, .readfn = a55_patch_read,
+            .writefn = a55_patch_write),
+    A55_REG("CPUPOR_EL3", 6, 8, 2, cpupor, .access = PL3_RW,
+            .type = ARM_CP_NO_RAW, .readfn = a55_patch_read,
+            .writefn = a55_patch_write),
+    A55_REG("CPUPMR_EL3", 6, 8, 3, cpupmr, .access = PL3_RW,
+            .type = ARM_CP_NO_RAW, .readfn = a55_patch_read,
+            .writefn = a55_patch_write),
+
+    /* Direct access to the contents of the caches, of which there are none */
+    { .name = "CDBGDR0_EL3", .state = ARM_CP_STATE_AA64,
+      .opc0 = 3, .opc1 = 6, .crn = 15, .crm = 0, .opc2 = 0,
+      .access = PL3_R, .type = ARM_CP_CONST, .resetvalue = 0 },
+    { .name = "CDBGDR1_EL3", .state = ARM_CP_STATE_AA64,
+      .opc0 = 3, .opc1 = 6, .crn = 15, .crm = 0, .opc2 = 1,
+      .access = PL3_R, .type = ARM_CP_CONST, .resetvalue = 0 },
+    { .name = "CDBGDR2_EL3", .state = ARM_CP_STATE_AA64,
+      .opc0 = 3, .opc1 = 6, .crn = 15, .crm = 0, .opc2 = 2,
+      .access = PL3_R, .type = ARM_CP_CONST, .resetvalue = 0 },
+
+    /*
+     * Activity monitors, laid out like those of the architecture but with
+     * implementation defined encodings. The counters don't count.
+     */
+    A55_REG("CPUAMCNTENCLR0_EL0", 3, 2, 4, amcnten[0], .access = PL3_RW,
+            .type = ARM_CP_ALIAS, .writefn = a55_amcntenclr_write),
+    A55_REG("CPUAMCNTENSET0_EL0", 3, 2, 5, amcnten[0], .access = PL3_RW,
+            .writefn = a55_amcntenset_write, .raw_writefn = raw_write),
+    A55_REG("CPUAMCNTENCLR1_EL0", 3, 3, 0, amcnten[1], .access = PL3_RW,
+            .type = ARM_CP_ALIAS, .writefn = a55_amcntenclr_write),
+    A55_REG("CPUAMCNTENSET1_EL0", 3, 3, 1, amcnten[1], .access = PL3_RW,
+            .writefn = a55_amcntenset_write, .raw_writefn = raw_write),
+    A55_REG("CPUAMEVCNTR00_EL0", 3, 4, 0, amevcntr[0], .access = PL3_RW),
+    A55_REG("CPUAMEVCNTR01_EL0", 3, 4, 1, amevcntr[1], .access = PL3_RW),
+    A55_REG("CPUAMEVCNTR02_EL0", 3, 4, 2, amevcntr[2], .access = PL3_RW),
+    A55_REG("CPUAMEVCNTR03_EL0", 3, 4, 3, amevcntr[3], .access = PL3_RW),
+    A55_REG("CPUAMEVCNTR10_EL0", 3, 12, 0, amevcntr[4], .access = PL3_RW),
+    A55_REG("CPUAMEVCNTR11_EL0", 3, 12, 1, amevcntr[5], .access = PL3_RW),
+    A55_REG("CPUAMEVCNTR12_EL0", 3, 12, 2, amevcntr[6], .access = PL3_RW),
+};
+
 static void aarch64_a55_initfn(Object *obj)
 {
     ARMCPU *cpu = ARM_CPU(obj);
@@ -274,6 +513,8 @@ static void aarch64_a55_initfn(Object *obj)
 
     /* From D5.4 AArch64 PMU register summary */
     cpu->isar.reset_pmcr_el0 = 0x410b3000;
+
+    define_arm_cp_regs(cpu, cortex_a55_cp_reginfo);
 }
 
 static void aarch64_a72_initfn(Object *obj)
