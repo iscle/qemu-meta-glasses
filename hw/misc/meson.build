@@ -181,5 +181,12 @@ system_ss.add(when: 'CONFIG_LASI', if_true: files('lasi.c'))
 system_ss.add(when: 'CONFIG_AXIADO_CLK', if_true: files('axiado_clk.c'))
 
 # Qualcomm Hexagon DSP subsystems
+system_ss.add(when: 'CONFIG_QCOM_SNAPDRAGON', if_true: files(
+  'qcom_clkctl.c',
+  'qcom_prng.c',
+  'qcom_regbank.c',
+  'qcom_tsens.c',
+  'qcom_tcsr_mutex.c',
+))
 system_ss.add(when: 'CONFIG_QCOM_QMI', if_true: files('qcom_qmi.c'))
 system_ss.add(when: 'CONFIG_QCOM_QDSP6SS_CLK', if_true: files('qcom-qdsp6ss-clk.c'))

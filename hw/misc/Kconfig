@@ -305,5 +305,10 @@ source macio/Kconfig
 config QCOM_QMI
     bool
 
+config QCOM_SNAPDRAGON
+    bool
+    select QCOM_QMI
+    select QCOM_SPF
+
 config QCOM_QDSP6SS_CLK
     bool
