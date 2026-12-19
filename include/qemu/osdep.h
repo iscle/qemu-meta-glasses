@@ -862,14 +862,32 @@ size_t qemu_get_host_physmem(void);
  * for the current thread.
  */
 #ifdef __APPLE__
+typedef enum QemuJitState {
+    QEMU_JIT_UNKNOWN,
+    QEMU_JIT_EXECUTE,
+    QEMU_JIT_WRITE,
+} QemuJitState;
+
+/*
+ * The switch synchronizes the instruction stream, which is slow compared to
+ * the short trips between the translated code and the main loop.
+ */
+extern __thread QemuJitState qemu_jit_state;
+
 static inline void qemu_thread_jit_execute(void)
 {
-    pthread_jit_write_protect_np(true);
+    if (qemu_jit_state != QEMU_JIT_EXECUTE) {
+        qemu_jit_state = QEMU_JIT_EXECUTE;
+        pthread_jit_write_protect_np(true);
+    }
 }
 
 static inline void qemu_thread_jit_write(void)
 {
-    pthread_jit_write_protect_np(false);
+    if (qemu_jit_state != QEMU_JIT_WRITE) {
+        qemu_jit_state = QEMU_JIT_WRITE;
+        pthread_jit_write_protect_np(false);
+    }
 }
 #else
 static inline void qemu_thread_jit_write(void) {}
