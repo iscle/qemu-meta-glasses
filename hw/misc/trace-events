@@ -534,3 +534,7 @@ qcom_crypto_done(uint32_t status) "status 0x%08x"
 qcom_cpucp_run(bool run) "%d"
 qcom_cpucp_irq(unsigned irq, uint32_t pc) "irq %u at pc 0x%08x"
 qcom_cpucp_doorbell(uint32_t value) "0x%08x"
+
+# qcom_ice.c
+qcom_ice_read(uint64_t offset, uint32_t value) "0x%04" PRIx64 " -> 0x%08x"
+qcom_ice_write(uint64_t offset, uint64_t value) "0x%04" PRIx64 " <- 0x%08" PRIx64

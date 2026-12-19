@@ -27,3 +27,12 @@ config CADENCE_SDHCI
 config AXIADO_SDHCI
     bool
     select SDHCI
+
+config CQHCI
+    bool
+    select SDHCI
+
+config QCOM_SDHCI
+    bool
+    select CQHCI
+    select SDHCI

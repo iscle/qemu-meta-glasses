@@ -185,6 +185,7 @@ system_ss.add(when: 'CONFIG_QCOM_SNAPDRAGON', if_true: files(
   'qcom_aop.c',
   'qcom_clkctl.c',
   'qcom_cpucp.c',
+  'qcom_ice.c',
   'qcom_prng.c',
   'qcom_regbank.c',
   'qcom_ddrss.c',
