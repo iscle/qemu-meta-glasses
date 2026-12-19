@@ -224,6 +224,10 @@ config AW2026
     select I2C
     select LED
 
+config I2C_REGFILE
+    bool
+    select I2C
+
 config LED
     bool
 
