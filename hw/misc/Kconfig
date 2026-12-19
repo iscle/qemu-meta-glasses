@@ -310,5 +310,9 @@ config QCOM_SNAPDRAGON
     select QCOM_QMI
     select QCOM_SPF
 
+config QCOM_APSS
+    bool
+    depends on ARM
+
 config QCOM_QDSP6SS_CLK
     bool
