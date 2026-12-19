@@ -57,3 +57,8 @@ allwinner_gpio_set(const char *port, int line, int level) "[%s:%d] <- %d"
 allwinner_gpio_read(const char *reg, uint32_t value) "[%s] -> 0x%" PRIx32
 allwinner_gpio_write(const char *reg, uint32_t value) "[%s] <- 0x%" PRIx32
 allwinner_gpio_out_pin(const char *reg, uint32_t pin, uint32_t value) "[%s.%d] <- 0x%" PRIx32
+
+# qcom_tlmm.c
+qcom_tlmm_read(unsigned gpio, unsigned reg, uint32_t value) "GPIO %u register 0x%02x -> 0x%08x"
+qcom_tlmm_write(unsigned gpio, unsigned reg, uint32_t value) "GPIO %u register 0x%02x <- 0x%08x"
+qcom_tlmm_level(unsigned gpio, bool level) "GPIO %u: level %d"
