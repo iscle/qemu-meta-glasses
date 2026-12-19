@@ -226,6 +226,16 @@ void tlb_flush_range_by_mmuidx_all_cpus_synced(CPUState *cpu,
                                                vaddr len,
                                                MMUIdxMap idxmap,
                                                unsigned bits);
+
+/**
+ * tlb_flush_sync:
+ * @cpu: source CPU of earlier flushes
+ *
+ * Wait for the flushes on all CPUs which the target chose to defer (see
+ * TCGCPUOps::tlb_flush_deferred). The caller must leave the cpu loop, which
+ * creates a synchronization point before the next instruction of @cpu.
+ */
+void tlb_flush_sync(CPUState *cpu);
 #else
 static inline void tlb_flush_page(CPUState *cpu, vaddr addr)
 {

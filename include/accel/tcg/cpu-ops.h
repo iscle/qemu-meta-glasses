@@ -47,6 +47,17 @@ struct TCGCPUOps {
     TCGBar guest_default_memory_order;
 
     /**
+     * @tlb_flush_deferred: wait for flushes on all CPUs later
+     *
+     * Called on the source CPU by the tlb_flush_*_all_cpus_synced()
+     * functions. A target whose architecture only completes a flush at a
+     * later barrier can return true. The source CPU is then flushed at once
+     * instead of at a synchronization point, and the target must call
+     * tlb_flush_sync() at the barrier.
+     */
+    bool (*tlb_flush_deferred)(CPUState *cpu);
+
+    /**
      * @initialize: Initialize TCG state
      *
      * Called when the first CPU is realized.

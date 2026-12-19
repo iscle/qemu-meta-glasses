@@ -2359,12 +2359,35 @@ static bool trans_CLREX(DisasContext *s, arg_CLREX *a)
     return true;
 }
 
-static bool trans_DSB_DMB(DisasContext *s, arg_DSB_DMB *a)
+/* Wait for the TLBIs before a DSB, if there are any. */
+static void gen_tlbi_sync(DisasContext *s)
 {
-    /* We handle DSB and DMB the same way */
+#ifndef CONFIG_USER_ONLY
+    DisasLabel done;
+    TCGv_i32 pending;
+
+    if (s->ss_active || (tb_cflags(s->base.tb) & CF_USE_ICOUNT)) {
+        /* Not from the middle of a TB. This is slower. */
+        gen_helper_tlbi_sync(tcg_env);
+        s->base.is_jmp = DISAS_UPDATE_EXIT;
+        return;
+    }
+    done = gen_disas_label(s);
+    pending = tcg_temp_new_i32();
+    tcg_gen_ld_i32(pending, tcg_env, offsetof(CPUARMState, tlbi_pending));
+    tcg_gen_brcondi_i32(TCG_COND_EQ, pending, 0, done.label);
+    gen_helper_tlbi_sync(tcg_env);
+    gen_a64_update_pc(s, 4);
+    tcg_gen_exit_tb(NULL, 0);
+    set_disas_label(s, done);
+#endif
+}
+
+static void gen_barrier(int types)
+{
     TCGBar bar;
 
-    switch (a->types) {
+    switch (types) {
     case 1: /* MBReqTypes_Reads */
         bar = TCG_BAR_SC | TCG_MO_LD_LD | TCG_MO_LD_ST;
         break;
@@ -2376,6 +2399,19 @@ static bool trans_DSB_DMB(DisasContext *s, arg_DSB_DMB *a)
         break;
     }
     tcg_gen_mb(bar);
+}
+
+/* Apart from TLBIs, we handle DSB and DMB the same way */
+static bool trans_DSB(DisasContext *s, arg_DSB *a)
+{
+    gen_barrier(a->types);
+    gen_tlbi_sync(s);
+    return true;
+}
+
+static bool trans_DMB(DisasContext *s, arg_DMB *a)
+{
+    gen_barrier(a->types);
     return true;
 }
 
@@ -2385,6 +2421,7 @@ static bool trans_DSB_nXS(DisasContext *s, arg_DSB_nXS *a)
         return false;
     }
     tcg_gen_mb(TCG_BAR_SC | TCG_MO_ALL);
+    gen_tlbi_sync(s);
     return true;
 }
 

@@ -732,6 +732,9 @@ typedef struct CPUArchState {
         uint64_t smcr_el[4];  /* SMCR_EL[1-3] */
     } vfp;
 
+    /* An AArch64 TLBI for all CPUs waits for the next DSB to complete. */
+    uint32_t tlbi_pending;
+
     uint64_t exclusive_addr;
     uint64_t exclusive_val;
     /*

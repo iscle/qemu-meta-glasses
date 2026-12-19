@@ -345,6 +345,29 @@ static void flush_all_helper(CPUState *src, run_on_cpu_func fn,
     }
 }
 
+/* Flush the source cpu after flush_all_helper(). */
+static void flush_src_helper(CPUState *src, run_on_cpu_func fn,
+                             run_on_cpu_data d)
+{
+    const TCGCPUOps *ops = src->cc->tcg_ops;
+
+    if (ops->tlb_flush_deferred && ops->tlb_flush_deferred(src)) {
+        fn(src, d);
+    } else {
+        async_safe_run_on_cpu(src, fn, d);
+    }
+}
+
+static void tlb_flush_sync_async_work(CPUState *cpu, run_on_cpu_data data)
+{
+    /* All other cpus have stopped, and flush before they resume. */
+}
+
+void tlb_flush_sync(CPUState *src)
+{
+    async_safe_run_on_cpu(src, tlb_flush_sync_async_work, RUN_ON_CPU_NULL);
+}
+
 static void tlb_flush_by_mmuidx_async_work(CPUState *cpu, run_on_cpu_data data)
 {
     MMUIdxMap asked = data.host_int;
@@ -400,7 +423,7 @@ void tlb_flush_by_mmuidx_all_cpus_synced(CPUState *src_cpu, MMUIdxMap idxmap)
     const run_on_cpu_func fn = tlb_flush_by_mmuidx_async_work;
 
     flush_all_helper(src_cpu, fn, RUN_ON_CPU_HOST_INT(idxmap));
-    async_safe_run_on_cpu(src_cpu, fn, RUN_ON_CPU_HOST_INT(idxmap));
+    flush_src_helper(src_cpu, fn, RUN_ON_CPU_HOST_INT(idxmap));
 }
 
 void tlb_flush_all_cpus_synced(CPUState *src_cpu)
@@ -601,8 +624,8 @@ void tlb_flush_page_by_mmuidx_all_cpus_synced(CPUState *src_cpu,
     if (idxmap < TARGET_PAGE_SIZE) {
         flush_all_helper(src_cpu, tlb_flush_page_by_mmuidx_async_1,
                          RUN_ON_CPU_TARGET_PTR(addr | idxmap));
-        async_safe_run_on_cpu(src_cpu, tlb_flush_page_by_mmuidx_async_1,
-                              RUN_ON_CPU_TARGET_PTR(addr | idxmap));
+        flush_src_helper(src_cpu, tlb_flush_page_by_mmuidx_async_1,
+                         RUN_ON_CPU_TARGET_PTR(addr | idxmap));
     } else {
         CPUState *dst_cpu;
         TLBFlushPageByMMUIdxData *d;
@@ -621,8 +644,8 @@ void tlb_flush_page_by_mmuidx_all_cpus_synced(CPUState *src_cpu,
         d = g_new(TLBFlushPageByMMUIdxData, 1);
         d->addr = addr;
         d->idxmap = idxmap;
-        async_safe_run_on_cpu(src_cpu, tlb_flush_page_by_mmuidx_async_2,
-                              RUN_ON_CPU_HOST_PTR(d));
+        flush_src_helper(src_cpu, tlb_flush_page_by_mmuidx_async_2,
+                         RUN_ON_CPU_HOST_PTR(d));
     }
 }
 
@@ -805,8 +828,8 @@ void tlb_flush_range_by_mmuidx_all_cpus_synced(CPUState *src_cpu,
     }
 
     p = g_memdup(&d, sizeof(d));
-    async_safe_run_on_cpu(src_cpu, tlb_flush_range_by_mmuidx_async_1,
-                          RUN_ON_CPU_HOST_PTR(p));
+    flush_src_helper(src_cpu, tlb_flush_range_by_mmuidx_async_1,
+                     RUN_ON_CPU_HOST_PTR(p));
 }
 
 void tlb_flush_page_bits_by_mmuidx_all_cpus_synced(CPUState *src_cpu,

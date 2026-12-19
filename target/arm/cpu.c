@@ -2638,6 +2638,7 @@ static const TCGCPUOps arm_tcg_ops = {
     .untagged_addr = aarch64_untagged_addr,
 #else
     .tlb_fill_align = arm_cpu_tlb_fill_align,
+    .tlb_flush_deferred = arm_cpu_tlb_flush_deferred,
     .pointer_wrap = aprofile_pointer_wrap,
     .cpu_exec_interrupt = arm_cpu_exec_interrupt,
     .leaving_halt = arm_cpu_leaving_halt,

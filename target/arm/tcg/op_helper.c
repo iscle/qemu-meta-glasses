@@ -19,6 +19,7 @@
 #include "qemu/osdep.h"
 #include "qemu/main-loop.h"
 #include "cpu.h"
+#include "exec/cputlb.h"
 #include "exec/target_page.h"
 #include "helper.h"
 #include "internals.h"
@@ -739,6 +740,33 @@ void HELPER(wfet)(CPUARMState *env, uint32_t rd)
     cs->exception_index = EXCP_HLT;
     cs->halted = 1;
     cpu_loop_exit(cs);
+#endif
+}
+
+#ifndef CONFIG_USER_ONLY
+bool arm_cpu_tlb_flush_deferred(CPUState *cs)
+{
+    CPUARMState *env = cpu_env(cs);
+
+    /*
+     * A TLBI for other PEs only has to be complete after a DSB of the PE
+     * which executed it. Guests invalidate ranges with many TLBIs before one
+     * DSB, so do not stop all CPUs for each of them. The translator takes
+     * care of the DSB for AArch64 only.
+     */
+    if (!is_a64(env)) {
+        return false;
+    }
+    env->tlbi_pending = true;
+    return true;
+}
+#endif
+
+void HELPER(tlbi_sync)(CPUARMState *env)
+{
+#ifndef CONFIG_USER_ONLY
+    env->tlbi_pending = false;
+    tlb_flush_sync(env_cpu(env));
 #endif
 }
 
