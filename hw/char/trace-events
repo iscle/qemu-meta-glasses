@@ -142,3 +142,9 @@ stm32f2xx_usart_receive(char *id, uint8_t chr) " %s receiving '%c'"
 # riscv_htif.c
 htif_uart_write_to_host(uint8_t device, uint8_t cmd, uint64_t payload) "device: %u cmd: %02u payload: %016" PRIx64
 htif_uart_unknown_device_command(uint8_t device, uint8_t cmd, uint64_t payload) "device: %u cmd: %02u payload: %016" PRIx64
+
+# qcom_geni_se.c
+qcom_geni_read(const char *path, uint64_t offset, uint32_t value) "%s offset 0x%03"PRIx64" value 0x%08x"
+qcom_geni_write(const char *path, uint64_t offset, uint64_t value) "%s offset 0x%03"PRIx64" value 0x%08"PRIx64
+qcom_geni_i2c(const char *path, uint8_t addr, bool recv, bool nack) "%s address 0x%02x recv %d nack %d"
+qcom_geni_command(const char *path, unsigned proto, uint32_t value) "%s protocol %u command 0x%08x"

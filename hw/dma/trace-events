@@ -59,3 +59,10 @@ qcom_bam_read(uint64_t offset, uint32_t value) "0x%05" PRIx64 " -> 0x%08x"
 qcom_bam_write(uint64_t offset, uint32_t value) "0x%05" PRIx64 " <- 0x%08x"
 qcom_bam_desc(unsigned pipe, unsigned pos, uint64_t addr, unsigned size, unsigned flags) "pipe %u at 0x%04x: address 0x%" PRIx64 " size 0x%x flags 0x%04x"
 qcom_bam_command(unsigned pipe, uint32_t addr, uint32_t value, uint32_t mask) "pipe %u: 0x%06x <- 0x%08x mask 0x%08x"
+
+# qcom_gpi.c
+qcom_gpi_read(uint64_t offset, uint32_t value) "0x%05" PRIx64 " -> 0x%08x"
+qcom_gpi_write(uint64_t offset, uint32_t value) "0x%05" PRIx64 " <- 0x%08x"
+qcom_gpi_command(unsigned ee, const char *type, unsigned ch, unsigned op) "GPII %u %s %u command 0x%x"
+qcom_gpi_tre(unsigned ee, unsigned ch, uint64_t ptr, uint32_t a, uint32_t b, uint32_t c, uint32_t d) "GPII %u channel %u at 0x%" PRIx64 ": %08x %08x %08x %08x"
+qcom_gpi_event(unsigned ee, uint32_t a, uint32_t b, uint32_t c, uint32_t d) "GPII %u: %08x %08x %08x %08x"

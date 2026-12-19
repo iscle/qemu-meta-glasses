@@ -36,3 +36,8 @@ config K230_GSDMA
 
 config QCOM_BAM
     bool
+
+config QCOM_GPI
+    bool
+    select I2C
+    select SSI
