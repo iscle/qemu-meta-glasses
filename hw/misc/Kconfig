@@ -314,5 +314,13 @@ config QCOM_APSS
     bool
     depends on ARM
 
+config QCOM_HWKM
+    bool
+
+config QCOM_CRYPTO
+    bool
+    select QCOM_HWKM
+    select QCOM_BAM
+
 config QCOM_QDSP6SS_CLK
     bool

@@ -202,5 +202,7 @@ system_ss.add(when: 'CONFIG_QCOM_SNAPDRAGON', if_true: files(
   'qcom_xpu.c',
 ))
 system_ss.add(when: 'CONFIG_QCOM_APSS', if_true: files('qcom_apss.c'))
+system_ss.add(when: 'CONFIG_QCOM_HWKM', if_true: files('qcom_hwkm.c'))
+system_ss.add(when: 'CONFIG_QCOM_CRYPTO', if_true: files('qcom_crypto.c'))
 system_ss.add(when: 'CONFIG_QCOM_QMI', if_true: files('qcom_qmi.c'))
 system_ss.add(when: 'CONFIG_QCOM_QDSP6SS_CLK', if_true: files('qcom-qdsp6ss-clk.c'))

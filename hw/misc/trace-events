@@ -493,6 +493,10 @@ qcom_apss_core_write(unsigned core, uint64_t offset, uint64_t value) "core %u 0x
 qcom_apss_power_down_core(unsigned core, uint32_t ctl) "core %u control 0x%x"
 qcom_apss_start_core(unsigned core, uint64_t entry) "core %u entry 0x%" PRIx64
 
+# qcom_hwkm.c
+qcom_hwkm_command(uint32_t op, uint32_t slot, uint32_t slot2, uint32_t status) "operation %u slot %u, %u status %u"
+qcom_hwkm_transport_key(uint32_t slot) "slot %u"
+
 # qcom_spmi_arb.c
 qcom_spmi_interrupt(unsigned bus, unsigned sid, uint8_t periph, uint8_t mask, unsigned apid) "bus %u sid %u peripheral 0x%02x interrupts 0x%02x: channel %u"
 qcom_spmi_no_slave(unsigned bus, unsigned sid, unsigned addr, unsigned op) "bus %u sid %u addr 0x%04x op %u"
@@ -518,6 +522,13 @@ qcom_bcm_write(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%"
 qcom_bcm_seq(unsigned pc, uint16_t insn) "pc 0x%x insn 0x%04x"
 qcom_arc_read(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%" PRIx32
 qcom_arc_write(uint64_t offset, uint32_t value) "offset 0x%" PRIx64 " value 0x%" PRIx32
+
+# qcom_crypto.c
+qcom_crypto_read(uint64_t offset, uint32_t value) "0x%04" PRIx64 " -> 0x%08x"
+qcom_crypto_write(uint64_t offset, uint32_t value) "0x%04" PRIx64 " <- 0x%08x"
+qcom_crypto_write_string(uint64_t offset) "0x%04" PRIx64
+qcom_crypto_go(unsigned pair, uint32_t encr, uint32_t auth, uint32_t size) "pipe pair %u encryption 0x%x authentication 0x%x size 0x%x"
+qcom_crypto_done(uint32_t status) "status 0x%08x"
 
 # qcom_cpucp.c
 qcom_cpucp_run(bool run) "%d"
