@@ -497,6 +497,21 @@ qcom_apss_start_core(unsigned core, uint64_t entry) "core %u entry 0x%" PRIx64
 qcom_hwkm_command(uint32_t op, uint32_t slot, uint32_t slot2, uint32_t status) "operation %u slot %u, %u status %u"
 qcom_hwkm_transport_key(uint32_t slot) "slot %u"
 
+# qcom_qdsp6ss.c
+qcom_qdsp6ss_write(unsigned host, uint64_t offset, uint64_t value) "host %u offset 0x%"PRIx64" value 0x%"PRIx64
+qcom_qdsp6ss_state(unsigned host, uint32_t state) "host %u state 0x%x"
+
+# qcom_qdsp6ss_services.c
+qcom_qdsp6ss_qrtr(unsigned host, unsigned type, uint32_t src, uint32_t dst, uint32_t size) "host %u type %u port 0x%x to 0x%x size %u"
+qcom_qdsp6ss_qmi(unsigned host, unsigned service, unsigned id) "host %u service %u message 0x%x"
+qcom_qdsp6ss_fastrpc(unsigned host, uint32_t pid, uint32_t handle, uint32_t sc) "host %u process %u handle 0x%x scalars 0x%08x"
+qcom_qdsp6ss_pcie(uint32_t dev, uint32_t command) "port %u command 0x%08x"
+
+# qcom_glink.c
+qcom_glink_open(unsigned host, const char *name, uint32_t id) "host %u channel %s number %u"
+qcom_glink_in(unsigned host, unsigned cmd, uint32_t param1, uint32_t param2, uint32_t len) "host %u command %u 0x%x 0x%x length %u"
+qcom_glink_out(unsigned host, unsigned cmd, uint32_t param1, uint32_t param2, uint32_t len) "host %u command %u 0x%x 0x%x length %u"
+
 # qcom_ipcc.c
 qcom_ipcc_send(unsigned from, unsigned to, unsigned signal) "client %u signals client %u: %u"
 
