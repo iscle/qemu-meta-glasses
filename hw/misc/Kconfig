@@ -301,5 +301,9 @@ config SOPHGO_CV1800B_CLK
 
 source macio/Kconfig
 
+# Peripherals shared by Qualcomm Snapdragon application processors
+config QCOM_QMI
+    bool
+
 config QCOM_QDSP6SS_CLK
     bool
