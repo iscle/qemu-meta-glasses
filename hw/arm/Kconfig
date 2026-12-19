@@ -672,6 +672,10 @@ config FSL_IMX8MM_EVK
     depends on TCG
     select FSL_IMX8MM
 
+config QCOM_SMMU500
+    bool
+    select ARM_SMMUV3
+
 config TEGRA241_CMDQV
     bool
     depends on ARM_SMMUV3_ACCEL

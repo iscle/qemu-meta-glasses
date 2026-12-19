@@ -100,3 +100,9 @@ bcm2838_gic_set_irq(int irq, int level) "gic irq:%d lvl:%d"
 # bcm2838_pcie.c
 bcm2838_pcie_host_read(unsigned int size, uint64_t offset, uint64_t value) "%u bytes @ 0x%04"PRIx64": 0x%016"PRIx64
 bcm2838_pcie_host_write(unsigned int size, uint64_t offset, uint64_t value) "%u bytes @ 0x%04"PRIx64": 0x%016"PRIx64
+
+# qcom_smmu500.c
+qcom_smmu500_read(uint64_t offset, uint64_t value, unsigned size, bool secure) "0x%05" PRIx64 " -> 0x%" PRIx64 " size %u secure %d"
+qcom_smmu500_write(uint64_t offset, uint64_t value, unsigned size, bool secure) "0x%05" PRIx64 " <- 0x%" PRIx64 " size %u secure %d"
+qcom_smmu500_translate(uint16_t sid, bool secure, unsigned group, uint64_t addr, uint64_t translated, int perm) "stream 0x%x secure %d group %u: 0x%" PRIx64 " -> 0x%" PRIx64 " perm %d"
+qcom_smmu500_fault(unsigned cb, uint16_t sid, uint64_t addr, bool write, uint32_t fsr) "context %u stream 0x%x address 0x%" PRIx64 " write %d: FSR 0x%x"
