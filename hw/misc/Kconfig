@@ -219,6 +219,11 @@ config AUX
 config UNIMP
     bool
 
+config AW2026
+    bool
+    select I2C
+    select LED
+
 config LED
     bool
 
