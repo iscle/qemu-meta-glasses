@@ -197,6 +197,7 @@ system_ss.add(when: 'CONFIG_QCOM_SNAPDRAGON', if_true: files(
   'qcom_rpmh.c',
   'qcom_rpmh_rsc.c',
   'qcom_spmi_arb.c',
+  'qcom_tme.c',
   'qcom_tsens.c',
   'qcom_ipcc.c',
   'qcom_tcsr_mutex.c',

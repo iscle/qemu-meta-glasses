@@ -500,6 +500,16 @@ qcom_hwkm_transport_key(uint32_t slot) "slot %u"
 # qcom_ipcc.c
 qcom_ipcc_send(unsigned from, unsigned to, unsigned signal) "client %u signals client %u: %u"
 
+# qcom_tme.c
+qcom_tme_command(uint32_t cmd, uint32_t arg0, uint32_t arg1, uint32_t len) "command 0x%02x arguments 0x%08x 0x%08x length 0x%x"
+qcom_tme_ecdsa_verify(bool ok) "ok %d"
+qcom_tme_fuse_read(uint64_t offset, uint64_t value) "fuse 0x%03" PRIx64 " value 0x%" PRIx64
+qcom_tme_fuse_blow(uint32_t offset, uint64_t bits) "raw row 0x%03x bits 0x%" PRIx64
+qcom_tme_image(uint32_t swid, const char *result) "image 0x%x: %s"
+qcom_tme_segment(uint32_t swid, uint32_t segment, bool ok) "image 0x%x segment %u ok %d"
+qcom_tme_key(uint32_t op, uint32_t slot, uint64_t policy, uint32_t len, bool ok) "operation %u slot %u policy 0x%" PRIx64 " length %u ok %d"
+qcom_tme_runtime_command(uint32_t cmd, uint32_t len) "command 0x%x length 0x%x"
+
 # qcom_spmi_arb.c
 qcom_spmi_interrupt(unsigned bus, unsigned sid, uint8_t periph, uint8_t mask, unsigned apid) "bus %u sid %u peripheral 0x%02x interrupts 0x%02x: channel %u"
 qcom_spmi_no_slave(unsigned bus, unsigned sid, unsigned addr, unsigned op) "bus %u sid %u addr 0x%04x op %u"
